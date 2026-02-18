@@ -1,0 +1,114 @@
+{
+  "project_dir": ".",
+  "images_folder": "images",
+  "audio_folder": "audio",
+  "text_folder": "text",
+  "subtitles_folder": "subtitles",
+  "output_folder": "output",
+  "output_format": "mp4",
+  "video_width": 1920,
+  "video_height": 1080,
+  "use_edge_tts": false,
+  "tts_voice": "zh-CN-XiaoxiaoNeural",
+  "tts_rate": "+8%",
+  "tts_volume": "+15%",
+  "tts_pitch": "+1Hz",
+  "use_pronunciation_fixes": true,
+  "subtitle_generator": "hybrid",
+  "subtitle_max_line_length": 40,
+  "subtitle_style": "modern",
+  "subtitle_remove_punctuation": true,
+  "use_karaoke_subtitle": true,
+  "subtitle_time_offset": 0,
+  "subtitle_duration_factor": 1.0,
+  "fps": 30,
+  "font": "C:/Windows/Fonts/simkai.ttf",
+  "font_size": 52,
+  "text_color": "white",
+  "stroke_color": "black",
+  "stroke_width": 1,
+  "subtitle_position": 0.85,
+  "use_transitions": true,
+  "transition_duration": 0.8,
+  "transition_type": "fade",
+  "random_transitions": false,
+  "export_preset": "medium",
+  "export_bitrate": "8000k",
+  "use_subtitle_highlight": true,
+  "highlight_color": "yellow",
+  "normal_color": "white",
+  "subtitle_format": "ass",
+  "bgm_folder": "bgm",
+  "use_bgm": true,
+  "bgm_volume": 0.20,
+  "original_volume": 1.0,
+  "bgm_fade_duration": 3.0,
+  "bgm_loop": true,
+  "subtitle_only": false,
+  "domain_detection": true,
+  "auto_chapter_detection": true,
+  "advanced_effects": {
+    "enable": true,
+    "chapter_transitions": true,
+    "text_animations": true
+  },
+  "enhanced_effects": {
+    "enabled": true,
+    "use_trending_effects": true
+  },
+  "smart_bgm": {
+    "enable": true,
+    "analysis_depth": "basic",
+    "prefer_intro": true,
+    "config_path": "bgm_config.json",
+    "auto_select_by_domain": true,
+    "replace_original_bgm": false,
+    "mix_with_original": true
+  },
+  "smart_bgm_volume": 0.12,
+  "effects_enabled": true,
+  "effects_config_path": "effects/configs/effects_config.json",
+  "domain_effects": {
+    "history": [
+      "vintage"
+    ],
+    "gaming": [
+      "cyberpunk",
+      "glitch"
+    ],
+    "tech": [
+      "neon"
+    ]
+  },
+  "advanced_transitions": {
+    "enable": true,
+    "auto_select_by_domain": true
+  },
+  "clip_extraction": {
+    "enabled": true,
+    "config_path": "clip_extraction_config.json",
+    "default_preset": "balanced",
+    "auto_extract_for_domains": [
+      "gaming",
+      "history"
+    ],
+    "max_source_videos": 5
+  },
+  "use_ai_generation": false,
+  "ai_content_style": "书评",
+  "ai_batch_mode": false,
+  "ai_quality_level": "high",
+  "ai_config_path": "ai_config.json",
+  "ai_fallback_options": {
+    "use_existing_on_failure": true,
+    "retry_attempts": 2,
+    "timeout_seconds": 120
+  },
+  "image_allocation": {
+    "min_usage_rate": 0.75,
+    "force_use_all_images": false,
+    "min_image_duration": 3.0,
+    "max_image_duration": 12.0,
+    "prefer_even_distribution": true
+  }
+}

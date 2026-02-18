@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系统设置 - 智能视频生成系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index') }}">
+                <i class="bi bi-camera-video"></i> 智能视频生成
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="{{ url_for('dashboard') }}">仪表盘</a>
+                <a class="nav-link" href="{{ url_for('projects') }}">项目</a>
+                <a class="nav-link active" href="{{ url_for('settings') }}">设置</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container my-5">
+        <!-- 页面标题 -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <h1 class="h2">
+                    <i class="bi bi-gear"></i> 系统设置
+                </h1>
+                <p class="text-muted">配置领域、特效和系统参数</p>
+            </div>
+        </div>
+
+        <!-- 设置导航 -->
+        <div class="row">
+            <div class="col-lg-3 mb-4">
+                <div class="card">
+                    <div class="card-body">
+                        <nav class="nav nav-pills flex-column" id="settings-nav">
+                            <a class="nav-link active" href="#domains-section" data-bs-toggle="pill">
+                                <i class="bi bi-tags"></i> 内容领域
+                            </a>
+                            <a class="nav-link" href="#effects-section" data-bs-toggle="pill">
+                                <i class="bi bi-magic"></i> 特效模板
+                            </a>
+                            <a class="nav-link" href="#system-section" data-bs-toggle="pill">
+                                <i class="bi bi-cpu"></i> 系统参数
+                            </a>
+                            <a class="nav-link" href="#backup-section" data-bs-toggle="pill">
+                                <i class="bi bi-download"></i> 备份与恢复
+                            </a>
+                        </nav>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-9">
+                <div class="tab-content">
+                    <!-- 内容领域设置 -->
+                    <div class="tab-pane fade show active" id="domains-section">
+                        <div class="card">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-tags"></i> 内容领域配置
+                                </h5>
+                                <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createDomainModal">
+                                    <i class="bi bi-plus-circle"></i> 创建自定义领域
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <p class="text-muted mb-4">管理支持的内容领域和对应的配置参数</p>
+
+                                <div class="row">
+                                    {% for domain_key, domain_desc in domains.items() %}
+                                    <div class="col-md-6 mb-3">
+                                        <div class="card h-100">
+                                            <div class="card-body">
+                                                <h6 class="card-title">
+                                                    <span class="badge bg-primary">{{ domain_key }}</span>
+                                                </h6>
+                                                <p class="card-text small text-muted">{{ domain_desc }}</p>
+                                                <div class="d-flex gap-2">
+                                                    <button class="btn btn-outline-primary btn-sm"
+                                                            onclick="editDomain('{{ domain_key }}')">
+                                                        <i class="bi bi-pencil"></i> 编辑
+                                                    </button>
+                                                    <button class="btn btn-outline-info btn-sm"
+                                                            onclick="viewDomainConfig('{{ domain_key }}')">
+                                                        <i class="bi bi-eye"></i> 查看配置
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 特效模板设置 -->
+                    <div class="tab-pane fade" id="effects-section">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-magic"></i> 特效模板配置
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <p class="text-muted mb-4">管理可用的视觉特效模板和组合</p>
+
+                                <!-- 特效模板列表 -->
+                                <div class="row">
+                                    {% for template_name, template_desc in effects.items() %}
+                                    <div class="col-lg-4 col-md-6 mb-3">
+                                        <div class="card h-100">
+                                            <div class="card-body">
+                                                <h6 class="card-title">{{ template_name }}</h6>
+                                                <p class="card-text small text-muted">{{ template_desc }}</p>
+                                                <div class="d-flex gap-2">
+                                                    <button class="btn btn-outline-primary btn-sm"
+                                                            onclick="previewEffect('{{ template_name }}')">
+                                                        <i class="bi bi-play"></i> 预览
+                                                    </button>
+                                                    <button class="btn btn-outline-secondary btn-sm"
+                                                            onclick="editEffect('{{ template_name }}')">
+                                                        <i class="bi bi-pencil"></i> 编辑
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+
+                                <!-- 添加新模板 -->
+                                <div class="mt-4">
+                                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createEffectModal">
+                                        <i class="bi bi-plus-circle"></i> 创建新特效模板
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 系统参数设置 -->
+                    <div class="tab-pane fade" id="system-section">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-cpu"></i> 系统参数配置
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <form id="system-settings-form">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <h6 class="border-bottom pb-2 mb-3">性能设置</h6>
+
+                                            <div class="mb-3">
+                                                <label class="form-label">最大并发任务数</label>
+                                                <input type="number" class="form-control" name="max_concurrent_tasks" value="2" min="1" max="10">
+                                                <small class="text-muted">同时处理的视频生成任务数量</small>
+                                            </div>
+
+                                            <div class="mb-3">
+                                                <label class="form-label">默认视频质量</label>
+                                                <select class="form-select" name="default_video_quality">
+                                                    <option value="medium" selected>中等质量</option>
+                                                    <option value="high">高质量</option>
+                                                    <option value="ultra">超高质量</option>
+                                                </select>
+                                            </div>
+
+                                            <div class="mb-3">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" id="enable_gpu_acceleration" checked>
+                                                    <label class="form-check-label" for="enable_gpu_acceleration">
+                                                        启用GPU加速
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="col-md-6">
+                                            <h6 class="border-bottom pb-2 mb-3">存储设置</h6>
+
+                                            <div class="mb-3">
+                                                <label class="form-label">临时文件保留时间</label>
+                                                <select class="form-select" name="temp_file_retention">
+                                                    <option value="1">1天</option>
+                                                    <option value="3" selected>3天</option>
+                                                    <option value="7">7天</option>
+                                                    <option value="30">30天</option>
+                                                </select>
+                                            </div>
+
+                                            <div class="mb-3">
+                                                <label class="form-label">最大上传文件大小 (MB)</label>
+                                                <input type="number" class="form-control" name="max_upload_size" value="500" min="50" max="2000">
+                                            </div>
+
+                                            <div class="mb-3">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" id="auto_cleanup" checked>
+                                                    <label class="form-check-label" for="auto_cleanup">
+                                                        自动清理临时文件
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-12">
+                                            <h6 class="border-bottom pb-2 mb-3">默认配置</h6>
+
+                                            <div class="row">
+                                                <div class="col-md-4">
+                                                    <div class="mb-3">
+                                                        <label class="form-label">默认视频分辨率</label>
+                                                        <select class="form-select" name="default_resolution">
+                                                            <option value="1920x1080" selected>1920x1080</option>
+                                                            <option value="1080x1920">1080x1920</option>
+                                                            <option value="1280x720">1280x720</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+
+                                                <div class="col-md-4">
+                                                    <div class="mb-3">
+                                                        <label class="form-label">默认帧率</label>
+                                                        <select class="form-select" name="default_fps">
+                                                            <option value="24">24 FPS</option>
+                                                            <option value="30" selected>30 FPS</option>
+                                                            <option value="60">60 FPS</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+
+                                                <div class="col-md-4">
+                                                    <div class="mb-3">
+                                                        <label class="form-label">默认特效强度</label>
+                                                        <select class="form-select" name="default_effect_intensity">
+                                                            <option value="low">低</option>
+                                                            <option value="medium" selected>中</option>
+                                                            <option value="high">高</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="mt-4">
+                                        <button type="submit" class="btn btn-primary">
+                                            <i class="bi bi-check-circle"></i> 保存设置
+                                        </button>
+                                        <button type="button" class="btn btn-outline-secondary ms-2" onclick="resetToDefaults()">
+                                            <i class="bi bi-arrow-clockwise"></i> 恢复默认
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 备份与恢复 -->
+                    <div class="tab-pane fade" id="backup-section">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-download"></i> 备份与恢复
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <h6 class="mb-3">备份数据</h6>
+                                        <p class="text-muted small">导出项目数据和配置信息</p>
+
+                                        <div class="mb-3">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="backup_projects" checked>
+                                                <label class="form-check-label" for="backup_projects">
+                                                    项目数据
+                                                </label>
+                                            </div>
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="backup_settings" checked>
+                                                <label class="form-check-label" for="backup_settings">
+                                                    系统设置
+                                                </label>
+                                            </div>
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="backup_templates">
+                                                <label class="form-check-label" for="backup_templates">
+                                                    自定义模板
+                                                </label>
+                                            </div>
+                                        </div>
+
+                                        <button class="btn btn-primary" onclick="createBackup()">
+                                            <i class="bi bi-download"></i> 创建备份
+                                        </button>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <h6 class="mb-3">恢复数据</h6>
+                                        <p class="text-muted small">从备份文件恢复数据</p>
+
+                                        <div class="mb-3">
+                                            <input type="file" class="form-control" id="restore-file" accept=".json,.zip">
+                                        </div>
+
+                                        <button class="btn btn-warning" onclick="restoreBackup()">
+                                            <i class="bi bi-upload"></i> 恢复备份
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <hr>
+
+                                <div class="alert alert-warning">
+                                    <i class="bi bi-exclamation-triangle"></i>
+                                    <strong>注意：</strong>恢复备份将覆盖当前的配置和数据，请谨慎操作。
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 创建自定义领域模态框 -->
+    <div class="modal fade" id="createDomainModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">创建自定义领域</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="create-domain-form">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">领域名称 *</label>
+                                    <input type="text" class="form-control" name="name" required>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">描述</label>
+                                    <textarea class="form-control" name="description" rows="3"></textarea>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">视觉风格</label>
+                                    <select class="form-select" name="visual_style">
+                                        <option value="minimalist">极简主义</option>
+                                        <option value="dynamic">动感活力</option>
+                                        <option value="elegant">优雅精致</option>
+                                        <option value="artistic">艺术创意</option>
+                                        <option value="professional">专业商务</option>
+                                    </select>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">能量级别</label>
+                                    <select class="form-select" name="energy_level">
+                                        <option value="low">低</option>
+                                        <option value="medium" selected>中</option>
+                                        <option value="high">高</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">配色方案</label>
+                                    <div id="color-scheme">
+                                        <div class="input-group mb-2">
+                                            <input type="color" class="form-control form-control-color" name="color_1" value="#1a1a2e">
+                                            <input type="text" class="form-control" value="#1a1a2e">
+                                        </div>
+                                        <div class="input-group mb-2">
+                                            <input type="color" class="form-control form-control-color" name="color_2" value="#16213e">
+                                            <input type="text" class="form-control" value="#16213e">
+                                        </div>
+                                        <div class="input-group mb-2">
+                                            <input type="color" class="form-control form-control-color" name="color_3" value="#0f3460">
+                                            <input type="text" class="form-control" value="#0f3460">
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="addColorInput()">
+                                        <i class="bi bi-plus"></i> 添加颜色
+                                    </button>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">推荐字体</label>
+                                    <input type="text" class="form-control" name="font_preferences"
+                                           placeholder="Arial, Helvetica, sans-serif">
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">目标观众</label>
+                                    <input type="text" class="form-control" name="target_audience"
+                                           placeholder="用逗号分隔，如：年轻人,学生,专业人士">
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="createCustomDomain()">创建领域</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast通知容器 -->
+    <div class="toast-container position-fixed top-0 end-0 p-3">
+        <div id="settings-toast" class="toast" role="alert">
+            <div class="toast-header">
+                <i class="bi bi-gear me-2"></i>
+                <strong class="me-auto">系统设置</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body"></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+    <script>
+        // 初始化设置页面
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeSettings();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,2743 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>项目详情 - {{ project.name }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+<!-- 导航栏 -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <div class="container">
+        <a class="navbar-brand" href="{{ url_for('index') }}">
+            <i class="bi bi-camera-video"></i> 智能视频生成
+        </a>
+        <div class="navbar-nav ms-auto">
+            <a class="nav-link" href="{{ url_for('dashboard') }}">仪表盘</a>
+            <a class="nav-link" href="{{ url_for('projects') }}">项目</a>
+            <a class="nav-link" href="{{ url_for('settings') }}">设置</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container my-5">
+    <!-- 项目头部信息 -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h2">{{ project.name }}</h1>
+                    <p class="text-muted mb-0">{{ project.description or '暂无描述' }}</p>
+                    <span class="badge bg-primary me-2">{{ project.domain }}</span>
+                    <span class="badge
+                            {% if project.status == 'completed' %}bg-success
+                            {% elif project.status == 'processing' %}bg-warning
+                            {% elif project.status == 'error' %}bg-danger
+                            {% else %}bg-secondary{% endif %}">
+                            {{ project.status }}
+                        </span>
+                </div>
+                <!-- 在项目头部信息的删除按钮旁边添加 -->
+                <div>
+                    {% if project.status in ['processing', 'cancelling', 'error'] %}
+                    <button class="btn btn-outline-warning me-2"
+                            onclick="resetProjectStatus('{{ project.id }}')">
+                        <i class="bi bi-arrow-clockwise"></i> 重置状态
+                    </button>
+                    {% endif %}
+
+                    <a href="{{ url_for('intelligent_materials_for_project', project_id=project.id) }}"
+                       class="btn btn-outline-success me-2">
+                        <i class="bi bi-robot"></i> 智能素材
+                    </a>
+
+                    <button class="btn btn-outline-danger" onclick="deleteProject('{{ project.id }}')">
+                        <i class="bi bi-trash"></i> 删除项目
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- 左侧：文件管理 -->
+        <div class="col-lg-8">
+            <!-- 脚本文件上传 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-file-text"></i> 脚本文件</h5>
+                </div>
+                <div class="card-body">
+                    {% if project.files.script %}
+                    <div class="alert alert-success">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <i class="bi bi-check-circle"></i>
+                                已上传：{{ project.files.script.filename }}
+                                <small class="text-muted">({{ (project.files.script.size / 1024) | round(1) }}
+                                    KB)</small>
+                            </div>
+                            <div class="btn-group btn-group-sm">
+                                <button class="btn btn-outline-primary" onclick="viewScriptContent()">
+                                    <i class="bi bi-eye"></i> 查看
+                                </button>
+                                <button class="btn btn-outline-danger"
+                                        onclick="deleteFile('script', 0, '{{ project.files.script.filename }}')">
+                                    <i class="bi bi-trash"></i> 删除
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="upload-area" data-file-type="script">
+                        <i class="bi bi-cloud-upload fs-1 text-primary"></i>
+                        <h6>拖拽脚本文件到此处或点击上传</h6>
+                        <p class="text-muted">支持 .txt 格式</p>
+                        <input type="file" class="d-none" accept=".txt" data-file-type="script">
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 图片文件上传 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="bi bi-images"></i> 图片文件</h5>
+                        {% if project.files.images %}
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" onclick="toggleImageSelectionMode()">
+                                <i class="bi bi-check-square"></i> 批量选择
+                            </button>
+                            <button class="btn btn-outline-danger" id="batch-delete-btn" style="display: none;"
+                                    onclick="batchDeleteImages()">
+                                <i class="bi bi-trash"></i> 删除选中
+                            </button>
+                            <button class="btn btn-outline-info" onclick="debugProjectImages()">
+                                <i class="bi bi-bug"></i> 调试
+                            </button>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if project.files.images %}
+                    <div class="alert alert-success mb-3" id="images-status">
+                        <i class="bi bi-check-circle"></i>
+                        已上传 {{ project.files.images | length }} 张图片
+                        <span id="selected-count" style="display: none;" class="ms-3">
+                            <i class="bi bi-check-circle-fill text-warning"></i>
+                            已选择 <span id="selected-number">0</span> 张
+                        </span>
+                    </div>
+                    <div class="row" id="image-preview">
+                        {% for image in project.files.images %}
+                        <div class="col-md-3 mb-3" id="image-item-{{ loop.index0 }}">
+                            <div class="image-preview-card" data-image-index="{{ loop.index0 }}"
+                                 data-filename="{{ image.filename }}">
+                                <div class="card h-100 image-card">
+                                    <!-- 选择复选框 -->
+                                    <div class="image-checkbox" style="display: none;">
+                                        <div class="form-check">
+                                            <input class="form-check-input image-select-cb" type="checkbox"
+                                                   data-index="{{ loop.index0 }}" data-filename="{{ image.filename }}">
+                                        </div>
+                                    </div>
+
+                                    <!-- 图片预览区域 -->
+                                    <div class="image-preview-area"
+                                         data-image-url="/api/projects/{{ project.id }}/files/images/{{ loop.index0 }}/preview"
+                                         data-filename="{{ image.filename }}">
+                                        <div class="card-body text-center p-3">
+                                            <div class="image-icon-container">
+                                                <i class="bi bi-image fs-1 text-primary"></i>
+                                                <div class="image-hover-overlay">
+                                                    <i class="bi bi-zoom-in fs-3 text-white"></i>
+                                                    <p class="text-white small mb-0 mt-2">悬停预览</p>
+                                                </div>
+                                            </div>
+                                            <p class="small mb-1 text-truncate mt-2" title="{{ image.filename }}">
+                                                {{ image.filename }}
+                                            </p>
+                                            <small class="text-muted">{{ (image.size / 1024) | round(1) }} KB</small>
+
+                                            <!-- 操作按钮 -->
+                                            <div class="mt-2 action-buttons">
+                                                <button class="btn btn-outline-info btn-sm me-1"
+                                                        onclick="viewImageFullscreen('{{ project.id }}', {{ loop.index0 }}, '{{ image.filename }}')">
+                                                    <i class="bi bi-eye"></i>
+                                                </button>
+                                                <button class="btn btn-outline-danger btn-sm"
+                                                        onclick="deleteFile('images', {{ loop.index0 }}, '{{ image.filename }}')">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <div class="upload-area" data-file-type="image">
+                        <i class="bi bi-cloud-upload fs-1 text-primary"></i>
+                        <h6>拖拽图片文件到此处或点击上传</h6>
+                        <p class="text-muted">支持 .jpg, .png, .webp 等格式</p>
+                        <input type="file" class="d-none" accept="image/*" multiple data-file-type="image">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 音频文件上传（可选） -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-music-note"></i> 音频文件（可选）</h5>
+                </div>
+                <div class="card-body">
+                    {% if project.files.audio %}
+                    <div class="alert alert-success mb-3">
+                        <i class="bi bi-check-circle"></i> 已上传音频文件
+                    </div>
+                    <div class="list-group mb-3">
+                        {% for audio in project.files.audio %}
+                        <div class="list-group-item d-flex justify-content-between align-items-center"
+                             id="audio-item-{{ loop.index0 }}">
+                            <div>
+                                <i class="bi bi-music-note me-2"></i>
+                                {{ audio.filename }}
+                                <small class="text-muted">({{ (audio.size / 1024) | round(1) }} KB)</small>
+                            </div>
+                            <button class="btn btn-outline-danger btn-sm"
+                                    onclick="deleteFile('audio', {{ loop.index0 }}, '{{ audio.filename }}')">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <div class="upload-area" data-file-type="audio">
+                        <i class="bi bi-cloud-upload fs-1 text-primary"></i>
+                        <h6>拖拽音频文件到此处或点击上传</h6>
+                        <p class="text-muted">支持 .mp3, .wav, .m4a 等格式</p>
+                        <input type="file" class="d-none" accept="audio/*" multiple data-file-type="audio">
+                    </div>
+                </div>
+            </div>
+
+            <!-- BGM文件上传（可选） -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-music-note-beamed"></i> BGM文件（可选）</h5>
+                </div>
+                <div class="card-body">
+                    {% if project.files.bgm %}
+                    <div class="alert alert-success mb-3">
+                        <i class="bi bi-check-circle"></i> 已上传BGM文件
+                    </div>
+                    <div class="list-group mb-3">
+                        {% for bgm in project.files.bgm %}
+                        <div class="list-group-item d-flex justify-content-between align-items-center"
+                             id="bgm-item-{{ loop.index0 }}">
+                            <div>
+                                <i class="bi bi-music-note-beamed me-2"></i>
+                                {{ bgm.filename }}
+                                <small class="text-muted">({{ (bgm.size / 1024) | round(1) }} KB)</small>
+                            </div>
+                            <button class="btn btn-outline-danger btn-sm"
+                                    onclick="deleteFile('bgm', {{ loop.index0 }}, '{{ bgm.filename }}')">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <div class="upload-area" data-file-type="bgm">
+                        <i class="bi bi-cloud-upload fs-1 text-primary"></i>
+                        <h6>拖拽BGM文件到此处或点击上传</h6>
+                        <p class="text-muted">支持 .mp3, .wav, .m4a 等格式</p>
+                        <input type="file" class="d-none" accept="audio/*" multiple data-file-type="bgm">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：生成配置和控制 -->
+        <div class="col-lg-4">
+            <!-- 项目信息 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-info-circle"></i> 项目信息</h5>
+                </div>
+                <div class="card-body">
+                    <p><strong>领域：</strong> {{ project.domain }}</p>
+                    <p><strong>创建时间：</strong> {{ project.created_at[:19] }}</p>
+                    <p><strong>更新时间：</strong> {{ project.updated_at[:19] }}</p>
+                    <p><strong>状态：</strong>
+                        <span class="badge
+                                {% if project.status == 'completed' %}bg-success
+                                {% elif project.status == 'processing' %}bg-warning
+                                {% elif project.status == 'error' %}bg-danger
+                                {% else %}bg-secondary{% endif %}">
+                                {{ project.status }}
+                            </span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- 领域推荐配置 -->
+            {% if domain_config %}
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-palette"></i> 领域推荐</h5>
+                </div>
+                <div class="card-body">
+                    {% if domain_config.color_palette %}
+                    <p><strong>配色方案：</strong></p>
+                    <div class="d-flex mb-2">
+                        {% for color in domain_config.color_palette[:4] %}
+                        <div class="me-2"
+                             style="width: 20px; height: 20px; background-color: {{ color }}; border-radius: 3px;"></div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    {% if domain_config.visual_effects %}
+                    <p><strong>推荐特效：</strong></p>
+                    <div class="mb-2">
+                        {% for effect in domain_config.visual_effects[:3] %}
+                        <span class="badge bg-secondary me-1">{{ effect }}</span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- AI助手功能 -->
+            <div class="card mb-4 border-0 shadow-soft">
+                <div class="card-header bg-gradient text-white border-0">
+                    <h5 class="mb-0">
+                        <i class="fas fa-robot me-2"></i>AI助手
+                    </h5>
+                    <small class="opacity-90">智能化内容创作工具</small>
+                </div>
+                <div class="card-body">
+                    <!-- AI服务提供商选择 -->
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">
+                            <i class="fas fa-cloud me-1 text-primary"></i>AI服务提供商
+                        </label>
+                        <select class="form-select" id="ai-provider-select">
+                            <option value="openai">
+                                <i class="fab fa-openai"></i> OpenAI GPT-4
+                            </option>
+                            <option value="anthropic">
+                                <i class="fas fa-brain"></i> Anthropic Claude
+                            </option>
+                            <option value="gemini">
+                                <i class="fab fa-google"></i> Google Gemini
+                            </option>
+                        </select>
+                        <div class="form-text">
+                            <i class="fas fa-info-circle me-1"></i>
+                            选择您偏好的AI服务来获得最佳体验
+                        </div>
+                    </div>
+
+                    <!-- AI功能按钮网格 -->
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="ai-function-card" onclick="generateAIScript()">
+                                <div class="card h-100 border-0 shadow-sm hover-lift">
+                                    <div class="card-body text-center p-4">
+                                        <div class="ai-icon mb-3">
+                                            <i class="fas fa-magic fa-2x text-primary"></i>
+                                        </div>
+                                        <h6 class="card-title fw-bold">AI生成脚本</h6>
+                                        <p class="card-text small text-muted mb-3">
+                                            基于主题和风格自动生成视频脚本
+                                        </p>
+                                        <div class="btn btn-outline-primary btn-sm">
+                                            <i class="fas fa-wand-magic me-1"></i>开始生成
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="ai-function-card" onclick="analyzeContent()">
+                                <div class="card h-100 border-0 shadow-sm hover-lift">
+                                    <div class="card-body text-center p-4">
+                                        <div class="ai-icon mb-3">
+                                            <i class="fas fa-search fa-2x text-info"></i>
+                                        </div>
+                                        <h6 class="card-title fw-bold">内容分析</h6>
+                                        <p class="card-text small text-muted mb-3">
+                                            智能分析文本内容和受众特征
+                                        </p>
+                                        <div class="btn btn-outline-info btn-sm">
+                                            <i class="fas fa-chart-line me-1"></i>开始分析
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="ai-function-card" onclick="generateAIImages()">
+                                <div class="card h-100 border-0 shadow-sm hover-lift">
+                                    <div class="card-body text-center p-4">
+                                        <div class="ai-icon mb-3">
+                                            <i class="fas fa-image fa-2x text-success"></i>
+                                        </div>
+                                        <h6 class="card-title fw-bold">AI生成图片</h6>
+                                        <p class="card-text small text-muted mb-3">
+                                            根据脚本内容生成配套图片素材
+                                        </p>
+                                        <div class="btn btn-outline-success btn-sm">
+                                            <i class="fas fa-palette me-1"></i>生成图片
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="ai-function-card" onclick="optimizeScript()">
+                                <div class="card h-100 border-0 shadow-sm hover-lift">
+                                    <div class="card-body text-center p-4">
+                                        <div class="ai-icon mb-3">
+                                            <i class="fas fa-cogs fa-2x text-warning"></i>
+                                        </div>
+                                        <h6 class="card-title fw-bold">脚本优化</h6>
+                                        <p class="card-text small text-muted mb-3">
+                                            优化现有脚本的结构和表达
+                                        </p>
+                                        <div class="btn btn-outline-warning btn-sm">
+                                            <i class="fas fa-edit me-1"></i>优化脚本
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- AI助手状态显示 -->
+                    <div id="ai-status" class="mt-4" style="display: none;">
+                        <div class="alert alert-info border-0 shadow-sm">
+                            <div class="d-flex align-items-center">
+                                <div class="spinner-border spinner-border-sm me-3" role="status"></div>
+                                <div>
+                                    <strong>AI处理中...</strong>
+                                    <div class="small text-muted mt-1" id="ai-status-text">正在连接AI服务</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 使用提示 -->
+                    <div class="mt-4">
+                        <div class="alert alert-light border-0 bg-light">
+                            <h6 class="alert-heading">
+                                <i class="fas fa-lightbulb text-warning me-1"></i>使用提示
+                            </h6>
+                            <ul class="mb-0 small">
+                                <li>选择合适的AI服务提供商以获得最佳效果</li>
+                                <li>AI生成脚本支持多种风格和目标受众</li>
+                                <li>内容分析可以帮助您了解文本的情感色调和主题</li>
+                                <li>AI生成的内容可以作为创作灵感，建议适当调整</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI生成脚本模态框 -->
+            <div class="modal fade" id="aiScriptModal" tabindex="-1">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">AI脚本生成</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <form id="ai-script-form">
+                                <div class="mb-3">
+                                    <label class="form-label">主题</label>
+                                    <input type="text" class="form-control" id="ai-topic"
+                                           placeholder="请输入视频主题...">
+                                </div>
+
+                                <div class="row mb-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">风格</label>
+                                        <select class="form-select" id="ai-style">
+                                            <option value="书评">书评</option>
+                                            <option value="科技">科技</option>
+                                            <option value="历史">历史</option>
+                                            <option value="游戏">游戏</option>
+                                            <option value="教育">教育</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">时长(秒)</label>
+                                        <input type="number" class="form-control" id="ai-duration"
+                                               value="180" min="60" max="600">
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">目标观众</label>
+                                    <input type="text" class="form-control" id="ai-audience"
+                                           value="年轻人" placeholder="如：年轻人、学生、专业人士">
+                                </div>
+                            </form>
+
+                            <div id="generated-script" style="display: none;">
+                                <h6>生成的脚本：</h6>
+                                <div class="border rounded p-3 bg-light">
+                                    <pre id="script-content" class="mb-0"></pre>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                            <button type="button" class="btn btn-primary" onclick="executeAIScriptGeneration()">
+                                <i class="bi bi-magic"></i> 生成脚本
+                            </button>
+                            <button type="button" class="btn btn-success" id="save-script-btn"
+                                    onclick="saveGeneratedScript()" style="display: none;">
+                                <i class="bi bi-download"></i> 保存为文件
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 内容分析模态框 -->
+            <div class="modal fade" id="contentAnalysisModal" tabindex="-1">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">内容分析</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="mb-3">
+                                <label class="form-label">要分析的内容</label>
+                                <textarea class="form-control" id="analysis-text" rows="6"
+                                          placeholder="请输入要分析的文本内容..."></textarea>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">分析类型</label>
+                                <select class="form-select" id="analysis-type">
+                                    <option value="general">通用分析</option>
+                                    <option value="emotion">情感分析</option>
+                                    <option value="style">风格分析</option>
+                                    <option value="audience">受众分析</option>
+                                </select>
+                            </div>
+
+                            <div id="analysis-result" style="display: none;">
+                                <h6>分析结果：</h6>
+                                <div class="border rounded p-3 bg-light">
+                                    <div id="analysis-content"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                            <button type="button" class="btn btn-primary" onclick="executeContentAnalysis()">
+                                <i class="bi bi-search"></i> 开始分析
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-collection"></i> 智能素材收集</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label">搜索关键词</label>
+                        <input type="text" class="form-control" id="material-keywords"
+                               placeholder="输入关键词，用逗号分隔">
+                        <small class="text-muted">例如：科技, 人工智能, 未来</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">素材类型</label>
+                        <div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="checkbox" id="type-image" value="image" checked>
+                                <label class="form-check-label" for="type-image">图片</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="checkbox" id="type-video" value="video">
+                                <label class="form-check-label" for="type-video">视频</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="checkbox" id="type-audio" value="audio">
+                                <label class="form-check-label" for="type-audio">音频</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">数量限制</label>
+                        <select class="form-select" id="material-count">
+                            <option value="10">10个</option>
+                            <option value="20" selected>20个</option>
+                            <option value="50">50个</option>
+                        </select>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="button" class="btn btn-primary" onclick="searchMaterials()">
+                            <i class="bi bi-search"></i> 搜索素材
+                        </button>
+
+                        <button type="button" class="btn btn-outline-secondary" onclick="getSuggestions()">
+                            <i class="bi bi-lightbulb"></i> 智能建议
+                        </button>
+
+                        <button type="button" class="btn btn-outline-info" onclick="showMaterialStats()">
+                            <i class="bi bi-graph-up"></i> 收集统计
+                        </button>
+                    </div>
+
+                    <!-- 搜索状态显示 -->
+                    <div id="material-search-status" class="mt-3" style="display: none;">
+                        <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                        <small class="text-muted">正在搜索素材...</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 已收集素材 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="bi bi-collection"></i> 已收集素材</h5>
+                        <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-outline-primary" onclick="loadDownloadedMaterials()">
+                                <i class="bi bi-refresh"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-info" onclick="showMaterialsModal()">
+                                <i class="bi bi-grid-3x3"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-2">
+                    <div id="downloaded-materials-container">
+                        <!-- 已下载素材将在这里显示 -->
+                    </div>
+                    <div id="materials-summary" class="mt-2 text-center">
+                        <small class="text-muted">点击刷新按钮加载素材</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 素材搜索结果模态框 -->
+            <div class="modal fade" id="materialResultsModal" tabindex="-1">
+                <div class="modal-dialog modal-xl">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">素材搜索结果</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+                            <div id="material-results-container">
+                                <!-- 搜索结果将在这里显示 -->
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                            <button type="button" class="btn btn-primary" onclick="downloadSelectedMaterials()">
+                                <i class="bi bi-download"></i> 下载选中素材
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 生成配置 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-gear"></i> 生成配置</h5>
+                </div>
+                <div class="card-body">
+                    <form id="generation-config-form">
+                        <div class="mb-3">
+                            <label class="form-label">视频分辨率</label>
+                            <select class="form-select" name="video_resolution">
+                                <option value="1920x1080">1920x1080 (Full HD)</option>
+                                <option value="1080x1920">1080x1920 (竖屏)</option>
+                                <option value="1280x720">1280x720 (HD)</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">帧率</label>
+                            <select class="form-select" name="fps">
+                                <option value="24">24 FPS</option>
+                                <option value="30" selected>30 FPS</option>
+                                <option value="60">60 FPS</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="use_effects" name="use_effects"
+                                       checked>
+                                <label class="form-check-label" for="use_effects">
+                                    启用视觉特效
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">特效强度</label>
+                            <select class="form-select" name="effect_intensity">
+                                <option value="low">低</option>
+                                <option value="medium" selected>中</option>
+                                <option value="high">高</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="use_bgm" name="use_bgm" checked>
+                                <label class="form-check-label" for="use_bgm">
+                                    使用背景音乐
+                                </label>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- 生成按钮和进度 -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    {% if project.status == 'processing' %}
+                    <div class="text-center mb-3">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">生成中...</span>
+                        </div>
+                        <p class="mt-2">正在生成视频...</p>
+                    </div>
+
+                    <div class="progress mb-3">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated"
+                             id="generation-progress"
+                             role="progressbar"
+                             style="width: 0%">
+                            0%
+                        </div>
+                    </div>
+
+                    <div id="generation-status" class="alert alert-info">
+                        <small>准备中...</small>
+                    </div>
+                    <!-- 新增：取消按钮 -->
+                    <button class="btn btn-outline-danger w-100 mt-2"
+                            id="cancel-btn"
+                            onclick="cancelGeneration('{{ project.id }}')">
+                        <i class="bi bi-stop-circle"></i> 取消任务
+                    </button>
+                    {% elif project.status == 'cancelling' %}
+                    <!-- 新增：取消中状态 -->
+                    <div class="text-center mb-3">
+                        <div class="spinner-border text-warning" role="status">
+                            <span class="visually-hidden">取消中...</span>
+                        </div>
+                        <p class="mt-2">正在取消任务...</p>
+                    </div>
+                    <div class="alert alert-warning">
+                        <i class="bi bi-exclamation-triangle"></i> 任务取消中，请稍候...
+                    </div>
+                    {% elif project.status == 'cancelled' %}
+                    <!-- 新增：已取消状态 -->
+                    <div class="alert alert-warning">
+                        <i class="bi bi-x-circle"></i> 任务已被取消
+                    </div>
+
+                    <button class="btn btn-primary w-100"
+                            id="re-generate-btn"
+                            onclick="startGeneration()"
+                            {% if not project.files.script or not project.files.images %}disabled{% endif %}>
+                        <i class="bi bi-play-circle"></i> 重新开始生成
+                    </button>
+                    {% else %}
+                    <button class="btn btn-primary w-100"
+                            id="generate-btn"
+                            onclick="startGeneration()"
+                            {% if not project.files.script or not project.files.images %}disabled{% endif %}>
+                        <i class="bi bi-play-circle"></i> 开始生成视频
+                    </button>
+
+                    {% if not project.files.script or not project.files.images %}
+                    <small class="text-muted mt-2 d-block">
+                        请先上传脚本文件和图片文件
+                    </small>
+                    {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 输出文件 -->
+            {% if project.outputs %}
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-download"></i> 输出文件</h5>
+                </div>
+                <div class="card-body">
+                    {% for output in project.outputs %}
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div class="flex-grow-1 me-2" style="min-width: 0;">
+                            <i class="bi bi-file-{% if output.type == 'video' %}play{% elif output.type == 'audio' %}music{% else %}text{% endif %} me-1"></i>
+                            <span class="text-truncate d-inline-block" style="max-width: 100%; vertical-align: middle;"
+                                  title="{{ output.filename }}">
+                    {{ output.filename }}
+                </span>
+                        </div>
+                        <a href="{{ url_for('download_project_file', project_id=project.id, file_type=output.type, filename=output.filename) }}"
+                           class="btn btn-outline-primary btn-sm flex-shrink-0">
+                            <i class="bi bi-download"></i>
+                        </a>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Toast通知容器 -->
+<div class="toast-container position-fixed top-0 end-0 p-3">
+    <div id="upload-toast" class="toast" role="alert">
+        <div class="toast-header">
+            <i class="bi bi-upload me-2"></i>
+            <strong class="me-auto">文件上传</strong>
+            <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+        </div>
+        <div class="toast-body"></div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+<script>
+    // 全局项目ID变量
+    const PROJECT_ID = '{{ project.id }}';
+    
+    // 初始化项目详情页
+    document.addEventListener('DOMContentLoaded', function() {
+        // 初始化图片选择模式变量
+        window.imageSelectionMode = false;
+        
+        initializeProjectDetail('{{ project.id }}');
+
+        // 添加页面加载时的调试信息
+        console.log('🔍 [页面加载调试] 项目ID:', '{{ project.id }}');
+        console.log('🔍 [页面加载调试] 服务器端图片数量:', {{ project.files.images | length if project.files.images else 0 }});
+        console.log('🔍 [页面加载调试] 服务器端图片列表:', {{ project.files.images | tojson if project.files.images else '[]' }});
+        
+        // 检查页面DOM中的图片数量
+        setTimeout(() => {
+            const imageItems = document.querySelectorAll('[id^="image-item-"]');
+            const imageCheckboxes = document.querySelectorAll('.image-select-cb');
+            console.log('🔍 [页面加载调试] DOM中图片项数量:', imageItems.length);
+            console.log('🔍 [页面加载调试] DOM中复选框数量:', imageCheckboxes.length);
+            
+            if (imageItems.length !== {{ project.files.images | length if project.files.images else 0 }}) {
+                console.warn('⚠️ [页面加载调试] 发现数量不一致! DOM显示:', imageItems.length, '服务器端:', {{ project.files.images | length if project.files.images else 0 }});
+            }
+        }, 100);
+
+        // 如果项目正在处理中，连接WebSocket获取实时进度
+        {% if project.status == 'processing' %}
+            connectToProject('{{ project.id }}');
+        {% endif %}
+
+        // 监听取消事件的反馈
+        if (typeof socket !== 'undefined') {
+            socket.on('generation_cancelled', function(data) {
+                if (data.project_id === '{{ project.id }}') {
+                    // 显示取消成功提示
+                    showToast('任务已成功取消', 'success');
+
+                    // 延迟刷新页面以显示最新状态
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1500);
+                }
+            });
+
+            // 监听取消开始事件
+            socket.on('generation_cancelling', function(data) {
+                if (data.project_id === '{{ project.id }}') {
+                    // 禁用取消按钮并更新文本
+                    const cancelBtn = document.getElementById('cancel-btn');
+                    if (cancelBtn) {
+                        cancelBtn.disabled = true;
+                        cancelBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> 取消中...';
+                    }
+                }
+            });
+        }
+        
+        // 延迟加载已下载的素材，确保页面完全渲染
+        setTimeout(() => {
+            loadDownloadedMaterials();
+        }, 1000);
+        
+        // 初始化图片悬停预览功能
+        initImageHoverPreview();
+    });
+
+    // 增强的取消函数（覆盖 main.js 中的基础版本）
+    function cancelGeneration(projectId) {
+        if (confirm('确定要取消当前任务吗？\n\n取消后当前进度将丢失，但已生成的文件会保留。')) {
+            const cancelBtn = document.getElementById('cancel-btn');
+
+            // 立即更新按钮状态，提供即时反馈
+            if (cancelBtn) {
+                cancelBtn.disabled = true;
+                cancelBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> 发送取消请求...';
+            }
+
+            // 发送取消请求
+            fetch(`/api/projects/${projectId}/cancel`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showToast('取消请求已发送，正在停止任务...', 'info');
+
+                    // 更新按钮文本
+                    if (cancelBtn) {
+                        cancelBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> 正在取消...';
+                    }
+                } else {
+                    // 恢复按钮状态
+                    if (cancelBtn) {
+                        cancelBtn.disabled = false;
+                        cancelBtn.innerHTML = '<i class="bi bi-stop-circle"></i> 取消任务';
+                    }
+                    showToast('取消失败: ' + data.error, 'error');
+                }
+            })
+            .catch(error => {
+                console.error('取消请求失败:', error);
+
+                // 恢复按钮状态
+                if (cancelBtn) {
+                    cancelBtn.disabled = false;
+                    cancelBtn.innerHTML = '<i class="bi bi-stop-circle"></i> 取消任务';
+                }
+                showToast('取消请求失败，请重试', 'error');
+            });
+        }
+    }
+
+    // 辅助函数：显示提示消息
+    function showToast(message, type = 'info') {
+        const toastContainer = document.querySelector('.toast-container');
+        const toastHtml = `
+            <div class="toast" role="alert" data-bs-autohide="true" data-bs-delay="3000">
+                <div class="toast-header">
+                    <i class="bi bi-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-triangle' : 'info-circle'} me-2 text-${type === 'error' ? 'danger' : type}"></i>
+                    <strong class="me-auto">任务控制</strong>
+                    <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+                </div>
+                <div class="toast-body">
+                    ${message}
+                </div>
+            </div>
+        `;
+
+        toastContainer.insertAdjacentHTML('beforeend', toastHtml);
+        const newToast = toastContainer.lastElementChild;
+        const bsToast = new bootstrap.Toast(newToast);
+        bsToast.show();
+
+        // 自动清理DOM
+        newToast.addEventListener('hidden.bs.toast', () => {
+            newToast.remove();
+        });
+    }
+
+    // 重置项目状态
+function resetProjectStatus(projectId) {
+    if (confirm('确定要重置项目状态吗？\n\n这将清除当前的处理状态，允许重新开始生成。')) {
+        fetch(`/api/projects/${projectId}/reset_status`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast('项目状态已重置', 'success');
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1000);
+            } else {
+                showToast('重置失败: ' + data.error, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('重置请求失败:', error);
+            showToast('重置请求失败', 'error');
+        });
+    }
+}
+
+// 检查任务健康状态（可选的调试功能）
+function checkTaskHealth(projectId) {
+    fetch(`/api/projects/${projectId}/health_check`)
+        .then(response => response.json())
+        .then(data => {
+            console.log('任务健康检查结果:', data);
+            if (!data.is_healthy) {
+                console.warn('任务状态异常:', data.issues);
+            }
+        })
+        .catch(error => {
+            console.error('健康检查失败:', error);
+        });
+}
+
+// AI助手功能
+function generateAIScript() {
+    const modal = new bootstrap.Modal(document.getElementById('aiScriptModal'));
+    modal.show();
+}
+
+function analyzeContent() {
+    const modal = new bootstrap.Modal(document.getElementById('contentAnalysisModal'));
+    modal.show();
+}
+
+async function generateAIImages() {
+    try {
+        const projectId = document.querySelector('[data-project-id]').dataset.projectId;
+        const topic = prompt('请输入图片生成主题:');
+        
+        if (!topic) {
+            return;
+        }
+
+        showToast('正在使用AI生成图片，请稍候...', 'info');
+        
+        const response = await fetch('/api/ai/generate_images', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                prompts: [topic + '，高质量，专业摄影'],
+                style: 'realistic'
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success && data.images.length > 0) {
+            showToast('AI图片生成成功', `成功生成 ${data.images.length} 张图片`, 'success');
+            // 刷新图片列表
+            location.reload();
+        } else {
+            showToast('AI图片生成失败', data.error || '生成失败', 'error');
+        }
+    } catch (error) {
+        console.error('AI图片生成失败:', error);
+        showToast('AI图片生成失败', '网络错误，请重试', 'error');
+    }
+}
+
+async function executeAIScriptGeneration() {
+    const provider = document.getElementById('ai-provider-select').value;
+    const topic = document.getElementById('ai-topic').value;
+    const style = document.getElementById('ai-style').value;
+    const duration = parseInt(document.getElementById('ai-duration').value);
+    const audience = document.getElementById('ai-audience').value;
+
+    if (!topic.trim()) {
+        showToast('输入错误', '请输入视频主题', 'warning');
+        return;
+    }
+
+    const statusDiv = document.getElementById('ai-status');
+    const generateBtn = document.querySelector('#aiScriptModal .btn-primary');
+
+    try {
+        // 显示加载状态
+        statusDiv.style.display = 'block';
+        generateBtn.disabled = true;
+
+        const endpoint = '/api/ai/generate_script';
+
+        const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                topic: topic,
+                style: style,
+                duration: duration,
+                audience: audience,
+                provider: provider
+            })
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            // 显示生成的脚本
+            const scriptContent = document.getElementById('script-content');
+            const generatedScript = document.getElementById('generated-script');
+            const saveBtn = document.getElementById('save-script-btn');
+
+            scriptContent.textContent = result.script.full_text;
+            generatedScript.style.display = 'block';
+            saveBtn.style.display = 'inline-block';
+
+            showToast('生成成功', 'AI脚本生成完成', 'success');
+        } else {
+            throw new Error(result.error || '生成失败');
+        }
+    } catch (error) {
+        console.error('AI脚本生成失败:', error);
+        showToast('生成失败', error.message, 'error');
+    } finally {
+        statusDiv.style.display = 'none';
+        generateBtn.disabled = false;
+    }
+}
+
+async function executeContentAnalysis() {
+    const provider = document.getElementById('ai-provider-select').value;
+    const text = document.getElementById('analysis-text').value;
+    const analysisType = document.getElementById('analysis-type').value;
+
+    if (!text.trim()) {
+        showToast('输入错误', '请输入要分析的内容', 'warning');
+        return;
+    }
+
+    const statusDiv = document.getElementById('ai-status');
+    const analyzeBtn = document.querySelector('#contentAnalysisModal .btn-primary');
+
+    try {
+        // 显示加载状态
+        statusDiv.style.display = 'block';
+        analyzeBtn.disabled = true;
+
+        const endpoint = '/api/analyze_content';
+
+        const requestData = {
+            text: text,
+            provider: provider  // 添加provider参数
+        };
+
+        const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(requestData)
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            // 显示分析结果
+            const analysisContent = document.getElementById('analysis-content');
+            const analysisResult = document.getElementById('analysis-result');
+
+            analysisContent.innerHTML = `
+                <p><strong>检测到的领域:</strong> ${result.detected_domain}</p>
+                <p><strong>趋势分析:</strong> ${JSON.stringify(result.trends)}</p>
+                <p><strong>推荐配置:</strong> ${JSON.stringify(result.recommendations)}</p>
+            `;
+
+            analysisResult.style.display = 'block';
+            showToast('分析完成', '内容分析完成', 'success');
+        } else {
+            throw new Error(result.error || '分析失败');
+        }
+    } catch (error) {
+        console.error('内容分析失败:', error);
+        showToast('分析失败', error.message, 'error');
+    } finally {
+        statusDiv.style.display = 'none';
+        analyzeBtn.disabled = false;
+    }
+}
+
+function saveGeneratedScript() {
+    const scriptContent = document.getElementById('script-content').textContent;
+    const blob = new Blob([scriptContent], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ai_generated_script_${Date.now()}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    showToast('保存成功', '脚本文件已下载', 'success');
+}
+
+    function searchMaterials() {
+    const keywords = document.getElementById('material-keywords').value;
+    if (!keywords.trim()) {
+        showToast('请输入搜索关键词', 'warning');
+        return;
+    }
+
+    const materialTypes = [];
+    ['image', 'video', 'audio'].forEach(type => {
+        if (document.getElementById(`type-${type}`).checked) {
+            materialTypes.push(type);
+        }
+    });
+
+    if (materialTypes.length === 0) {
+        showToast('请选择至少一种素材类型', 'warning');
+        return;
+    }
+
+    const maxResults = parseInt(document.getElementById('material-count').value);
+    const keywordList = keywords.split(',').map(k => k.trim()).filter(k => k);
+
+    // 显示搜索状态
+    const statusDiv = document.getElementById('material-search-status');
+    statusDiv.style.display = 'block';
+
+    // 发送搜索请求
+    fetch('/api/materials/search', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            keywords: keywordList,
+            material_types: materialTypes,
+            max_results: maxResults,
+            domain: '{{ project.domain }}'
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // 监听搜索进度
+            listenToMaterialSearch(data.task_id);
+        } else {
+            throw new Error(data.error);
+        }
+    })
+    .catch(error => {
+        console.error('搜索请求失败:', error);
+        showToast('搜索失败: ' + error.message, 'error');
+        statusDiv.style.display = 'none';
+    });
+}
+
+function listenToMaterialSearch(taskId) {
+    if (typeof socket !== 'undefined') {
+        // 监听搜索完成事件
+        socket.on('material_search_complete', function(data) {
+            if (data.task_id === taskId) {
+                const statusDiv = document.getElementById('material-search-status');
+                statusDiv.style.display = 'none';
+
+                showMaterialResults(data.results, data.total_found);
+                showToast(`搜索完成，找到 ${data.total_found} 个素材`, 'success');
+            }
+        });
+
+        // 监听搜索错误事件
+        socket.on('material_search_error', function(data) {
+            if (data.task_id === taskId) {
+                const statusDiv = document.getElementById('material-search-status');
+                statusDiv.style.display = 'none';
+
+                showToast('搜索失败: ' + data.error, 'error');
+            }
+        });
+    }
+}
+
+function showMaterialResults(results, totalFound) {
+    const container = document.getElementById('material-results-container');
+    let html = '';
+
+    if (totalFound === 0) {
+        html = `
+            <div class="text-center py-5">
+                <i class="bi bi-search fs-1 text-muted mb-3"></i>
+                <h5 class="text-muted">未找到匹配的素材</h5>
+                <p class="text-muted">请尝试：</p>
+                <ul class="list-unstyled text-muted">
+                    <li>• 使用更通用的关键词</li>
+                    <li>• 减少关键词数量</li>
+                    <li>• 尝试英文关键词</li>
+                </ul>
+            </div>
+        `;
+    } else {
+        html = `
+            <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">找到 <span class="text-primary">${totalFound}</span> 个素材</h6>
+                    <div class="btn-group btn-group-sm">
+                        <button class="btn btn-outline-primary" onclick="selectAllMaterials()">
+                            <i class="bi bi-check-all"></i> 全选
+                        </button>
+                        <button class="btn btn-outline-secondary" onclick="clearMaterialSelection()">
+                            <i class="bi bi-x-circle"></i> 清除
+                        </button>
+                    </div>
+                </div>
+                <hr>
+            </div>
+        `;
+
+        // 按数据源分组显示
+        for (const [source, materials] of Object.entries(results)) {
+            if (materials.length === 0) continue;
+
+            html += `
+                <div class="mb-4">
+                    <div class="d-flex align-items-center mb-3">
+                        <h6 class="me-2 mb-0">${source}</h6>
+                        <span class="badge bg-secondary">${materials.length}个</span>
+                    </div>
+                    <div class="row g-2">
+            `;
+
+            materials.forEach((material, index) => {
+                html += createMaterialCard(material, source, index);
+            });
+
+            html += '</div></div>';
+        }
+    }
+
+    container.innerHTML = html;
+
+    // 显示模态框
+    const modal = new bootstrap.Modal(document.getElementById('materialResultsModal'));
+    modal.show();
+
+    // 添加卡片点击效果
+    document.querySelectorAll('.material-card').forEach(card => {
+        card.addEventListener('click', function(e) {
+            if (e.target.type !== 'checkbox') {
+                const checkbox = this.querySelector('input[type="checkbox"]');
+                checkbox.checked = !checkbox.checked;
+                this.classList.toggle('selected', checkbox.checked);
+            }
+        });
+    });
+}
+
+function createMaterialCard(material, source, index) {
+    const uniqueId = `material_${source}_${index}`;
+    const typeIcon = {
+        'image': 'bi-image',
+        'video': 'bi-camera-video',
+        'audio': 'bi-music-note'
+    }[material.material_type] || 'bi-file';
+
+    // 确保material对象有必要的属性
+    const title = material.title || '无标题';
+    const qualityScore = material.quality_score || 0;
+    const licenseInfo = material.license_info || {};
+    const thumbnailUrl = material.thumbnail_url || '';
+
+    return `
+        <div class="col-md-4 col-lg-3 mb-3">
+            <div class="card h-100 material-card">
+                <div class="card-body p-2">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="${uniqueId}"
+                               data-material-json='${JSON.stringify(material).replace(/'/g, "&#39;")}'
+                               data-source="${source}">
+                        <label class="form-check-label w-100" for="${uniqueId}">
+                            <div class="text-center material-info">
+                                ${thumbnailUrl ?
+                                    `<img src="${thumbnailUrl}" class="material-thumbnail" alt="${title}">` :
+                                    `<div class="d-flex align-items-center justify-content-center" style="height: 120px;">
+                                        <i class="${typeIcon} fs-1 text-primary"></i>
+                                    </div>`
+                                }
+                                <h6 class="small mb-1 text-truncate" title="${title}">${title}</h6>
+                                <div class="d-flex justify-content-between align-items-center small text-muted mb-1">
+                                    <span class="quality-badge">质量: ${Math.round(qualityScore * 100)}%</span>
+                                    <span><i class="${typeIcon}"></i></span>
+                                </div>
+                                <div class="d-flex justify-content-center">
+                                    ${licenseInfo.commercial_use ?
+                                        '<span class="badge bg-success">可商用</span>' :
+                                        '<span class="badge bg-warning">需注意版权</span>'
+                                    }
+                                </div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function selectAllMaterials() {
+    document.querySelectorAll('#material-results-container input[type="checkbox"]').forEach(cb => {
+        cb.checked = true;
+    });
+}
+
+function clearMaterialSelection() {
+    document.querySelectorAll('#material-results-container input[type="checkbox"]').forEach(cb => {
+        cb.checked = false;
+    });
+}
+
+function downloadSelectedMaterials() {
+    const selectedMaterials = [];
+
+    document.querySelectorAll('#material-results-container input[type="checkbox"]:checked').forEach(cb => {
+        try {
+            const materialDataJson = cb.getAttribute('data-material-json');
+            const materialData = JSON.parse(materialDataJson.replace(/&#39;/g, "'"));
+            const source = cb.dataset.source;
+            selectedMaterials.push({ material: materialData, source: source });
+        } catch (e) {
+            console.error('解析素材数据失败:', e);
+        }
+    });
+
+    if (selectedMaterials.length === 0) {
+        showToast('请选择要下载的素材', 'warning');
+        return;
+    }
+
+    showToast(`开始下载 ${selectedMaterials.length} 个素材`, 'info');
+
+    // 逐个下载素材，添加延迟避免并发过多
+    selectedMaterials.forEach((item, index) => {
+        setTimeout(() => {
+            downloadSingleMaterial(item.source, item.material);
+        }, index * 1000);
+    });
+
+    // 关闭模态框
+    const modal = bootstrap.Modal.getInstance(document.getElementById('materialResultsModal'));
+    if (modal) {
+        modal.hide();
+    }
+}
+
+function downloadSingleMaterial(source, materialData) {
+    fetch('/api/materials/download', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            source_name: source,
+            material: materialData,
+            project_id: '{{ project.id }}'
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            console.log(`开始下载: ${materialData.title}`);
+        } else {
+            showToast(`下载失败: ${materialData.title}`, 'error');
+        }
+    })
+    .catch(error => {
+        console.error('下载请求失败:', error);
+        showToast(`下载请求失败: ${materialData.title}`, 'error');
+    });
+}
+
+function getSuggestions() {
+    // 获取智能关键词建议
+    fetch('/api/materials/suggestions', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            project_id: '{{ project.id }}',
+            domain: '{{ project.domain }}'
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showSuggestions(data.suggestions);
+        } else {
+            showToast('获取建议失败', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('获取建议失败:', error);
+        showToast('获取建议失败', 'error');
+    });
+}
+
+function showSuggestions(suggestions) {
+    let html = '<h6>智能关键词建议：</h6>';
+
+    if (suggestions.primary_keywords.length > 0) {
+        html += `<p><strong>主要关键词：</strong> ${suggestions.primary_keywords.join(', ')}</p>`;
+    }
+
+    if (suggestions.suggested_combinations.length > 0) {
+        html += '<p><strong>推荐组合：</strong></p><ul>';
+        suggestions.suggested_combinations.forEach(combo => {
+            html += `<li><a href="#" onclick="applySuggestion('${combo.keywords.join(', ')}')">${combo.keywords.join(', ')}</a> - ${combo.description}</li>`;
+        });
+        html += '</ul>';
+    }
+
+    // 显示在提示框中
+    const alertHtml = `
+        <div class="alert alert-info alert-dismissible fade show" role="alert">
+            ${html}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+
+    document.querySelector('.card-body').insertAdjacentHTML('beforeend', alertHtml);
+}
+
+function applySuggestion(keywords) {
+    document.getElementById('material-keywords').value = keywords;
+    // 移除提示框
+    document.querySelector('.alert')?.remove();
+}
+
+// 删除文件功能
+function deleteFile(fileType, fileIndex, filename) {
+    if (confirm(`确定要删除文件 "${filename}" 吗？此操作不可撤销。`)) {
+        fetch(`/api/projects/{{ project.id }}/files/${fileType}/${fileIndex}`, {
+            method: 'DELETE',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast(data.message, 'success');
+
+                // 更新UI
+                if (fileType === 'script') {
+                    // 重新加载页面以更新脚本文件显示
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1000);
+                } else {
+                    // 移除对应的文件项
+                    const elementId = `${fileType}-item-${fileIndex}`;
+                    const element = document.getElementById(elementId);
+                    if (element) {
+                        element.remove();
+                    }
+
+                    // 如果是最后一个文件，重新加载页面
+                    const remainingItems = document.querySelectorAll(`[id^="${fileType}-item-"]`);
+                    if (remainingItems.length === 0) {
+                        setTimeout(() => {
+                            window.location.reload();
+                        }, 1000);
+                    }
+                }
+            } else {
+                showToast('删除失败: ' + data.error, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('删除文件失败:', error);
+            showToast('删除文件失败', 'error');
+        });
+    }
+}
+
+// 查看脚本内容功能
+function viewScriptContent() {
+    fetch(`/api/projects/{{ project.id }}/files/script/view`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showScriptViewModal(data);
+            } else {
+                showToast('获取脚本内容失败: ' + data.error, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('查看脚本失败:', error);
+            showToast('查看脚本失败', 'error');
+        });
+}
+
+// 显示脚本查看模态框
+function showScriptViewModal(scriptData) {
+    // 创建模态框HTML
+    const modalHtml = `
+        <div class="modal fade" id="scriptViewModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="bi bi-file-text me-2"></i>脚本内容 - ${scriptData.filename}
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <small class="text-muted">文件大小: ${(scriptData.size / 1024).toFixed(1)} KB</small>
+                                </div>
+                                <div class="col-md-6 text-end">
+                                    <small class="text-muted">上传时间: ${scriptData.upload_time ? new Date(scriptData.upload_time).toLocaleString() : '未知'}</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="border rounded p-3" style="max-height: 400px; overflow-y: auto; background-color: #f8f9fa;">
+                            <pre class="mb-0" style="white-space: pre-wrap; font-family: inherit;">${scriptData.content}</pre>
+                        </div>
+                        <div class="mt-3">
+                            <small class="text-muted">字符数: ${scriptData.content.length}</small>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                        <button type="button" class="btn btn-primary" onclick="copyScriptContent()">
+                            <i class="bi bi-clipboard me-1"></i>复制内容
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    // 移除已存在的模态框
+    const existingModal = document.getElementById('scriptViewModal');
+    if (existingModal) {
+        existingModal.remove();
+    }
+
+    // 添加到页面
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+    // 显示模态框
+    const modal = new bootstrap.Modal(document.getElementById('scriptViewModal'));
+    modal.show();
+
+    // 模态框关闭时清理
+    modal._element.addEventListener('hidden.bs.modal', () => {
+        modal._element.remove();
+    });
+
+    // 保存内容到全局变量，供复制功能使用
+    window.currentScriptContent = scriptData.content;
+}
+
+// 复制脚本内容
+function copyScriptContent() {
+    if (window.currentScriptContent) {
+        navigator.clipboard.writeText(window.currentScriptContent).then(() => {
+            showToast('脚本内容已复制到剪贴板', 'success');
+        }).catch(err => {
+            console.error('复制失败:', err);
+            showToast('复制失败，请手动选择复制', 'error');
+        });
+    }
+}
+
+function loadDownloadedMaterials() {
+    console.log('正在加载项目素材，项目ID:', PROJECT_ID);
+    
+    // 显示加载状态
+    const container = document.getElementById('downloaded-materials-container');
+    container.innerHTML = '<div class="text-center"><div class="spinner-border" role="status"><span class="visually-hidden">加载中...</span></div><p class="mt-2">正在加载素材...</p></div>';
+    
+    fetch(`/api/projects/${PROJECT_ID}/materials`)
+    .then(response => {
+        console.log('API响应状态:', response.status);
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        console.log('获取到的素材数据:', data);
+        const container = document.getElementById('downloaded-materials-container');
+        if (data.length === 0) {
+            container.innerHTML = '<p class="text-muted">暂无已下载的素材</p>';
+            showNotification('当前项目暂无已下载的素材', 'info');
+            return;
+        }
+
+        // 紧凑的列表视图
+        let html = '';
+        let selectedCount = 0;
+        
+        data.forEach((material, index) => {
+            const isSelected = isProjectMaterialSelected(material);
+            if (isSelected) selectedCount++;
+            
+            const fileIcon = getFileIcon(material.type);
+            const qualityScore = material.material_metadata?.quality_score ? Math.round(material.material_metadata.quality_score * 100) : null;
+            
+            html += `
+                <div class="material-item-compact border-bottom py-2 ${isSelected ? 'bg-light' : ''}" data-material-id="${material.material_id}">
+                    <div class="d-flex align-items-center">
+                        <div class="form-check me-2">
+                            <input class="form-check-input" type="checkbox" 
+                                   ${isSelected ? 'checked' : ''} 
+                                   onchange="toggleMaterialSelection('${material.material_id}', this)">
+                        </div>
+                        
+                        <div class="me-2">
+                            <i class="${fileIcon} fs-5 text-primary"></i>
+                        </div>
+                        
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div class="me-2 flex-grow-1 min-w-0">
+                                    <h6 class="mb-1 text-truncate small" title="${material.filename}">${material.filename}</h6>
+                                    <div class="d-flex align-items-center gap-1">
+                                        <span class="badge bg-${material.source === 'material_collector' ? 'warning' : 'secondary'} badge-sm">
+                                            ${material.source === 'material_collector' ? '智能' : '手动'}
+                                        </span>
+                                        <span class="badge bg-info badge-sm">${material.type}</span>
+                                        ${qualityScore ? `<span class="badge bg-success badge-sm">${qualityScore}%</span>` : ''}
+                                    </div>
+                                </div>
+                                <small class="text-muted text-nowrap">${(material.size / 1024).toFixed(1)}KB</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+        
+        if (html === '') {
+            html = '<div class="text-center py-3"><i class="bi bi-inbox text-muted fs-1"></i><p class="text-muted mt-2">暂无素材</p></div>';
+        }
+        
+        container.innerHTML = html;
+        
+        // 更新统计信息
+        const summaryDiv = document.getElementById('materials-summary');
+        if (summaryDiv) {
+            summaryDiv.innerHTML = `
+                <small class="text-muted">
+                    总计 <span class="text-primary">${data.length}</span> 个素材，
+                    已选择 <span class="text-success">${selectedCount}</span> 个
+                </small>
+            `;
+        }
+        
+        // 显示成功提示
+        showNotification(`已加载 ${data.length} 个素材`, 'success');
+    })
+    .catch(error => {
+        console.error('加载素材失败:', error);
+        document.getElementById('downloaded-materials-container').innerHTML = 
+            '<p class="text-danger">加载失败，请重试</p>';
+    });
+}
+
+function isProjectMaterialSelected(material) {
+    // 检查素材是否已经标记为可用于视频生成
+    return material.available_for_generation === true;
+}
+
+function toggleMaterialSelection(materialId, checkbox) {
+    const materialCard = checkbox.closest('.material-card');
+    
+    if (checkbox.checked) {
+        // 添加素材到项目
+        addMaterialToProject(materialId);
+        materialCard.classList.add('border-success');
+    } else {
+        // 从项目移除素材
+        removeMaterialFromProject(materialId);
+        materialCard.classList.remove('border-success');
+    }
+}
+
+function addMaterialToProject(materialId) {
+    return fetch(`/api/projects/${PROJECT_ID}/materials/add`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ material_id: materialId })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showNotification('素材已添加到项目', 'success');
+            // 在批量操作时不刷新页面，只在单个操作时刷新
+            if (arguments.length === 1) {
+                location.reload();
+            }
+            return data;
+        } else {
+            showNotification('添加失败: ' + data.error, 'error');
+            throw new Error(data.error);
+        }
+    })
+    .catch(error => {
+        console.error('添加素材失败:', error);
+        if (arguments.length === 1) {
+            showNotification('添加素材失败', 'error');
+        }
+        throw error;
+    });
+}
+
+function removeMaterialFromProject(materialId) {
+    fetch(`/api/projects/${PROJECT_ID}/materials/remove`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ material_id: materialId })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showNotification('素材已从项目移除', 'success');
+            // 刷新项目文件列表
+            location.reload();
+        } else {
+            showNotification('移除失败: ' + data.error, 'error');
+        }
+    })
+    .catch(error => {
+        console.error('移除素材失败:', error);
+        showNotification('移除素材失败', 'error');
+    });
+}
+
+function showNotification(message, type = 'info') {
+    // 简单的通知显示
+    const alertClass = type === 'success' ? 'alert-success' : 
+                      type === 'error' ? 'alert-danger' : 'alert-info';
+    
+    const notification = document.createElement('div');
+    notification.className = `alert ${alertClass} alert-dismissible fade show position-fixed`;
+    notification.style.cssText = 'top: 20px; right: 20px; z-index: 1050; max-width: 300px;';
+    notification.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // 3秒后自动消失
+    setTimeout(() => {
+        notification.remove();
+    }, 3000);
+}
+
+function showMaterialStats() {
+    fetch('/api/materials/stats')
+        .then(response => response.json())
+        .then(stats => {
+            let html = `
+                <h6>素材收集统计：</h6>
+                <p>总计下载：${stats.total_downloaded} 个</p>
+                <p>总大小：${(stats.total_size / 1024 / 1024).toFixed(1)} MB</p>
+            `;
+
+            if (Object.keys(stats.by_type).length > 0) {
+                html += '<p>按类型分布：</p><ul>';
+                for (const [type, count] of Object.entries(stats.by_type)) {
+                    html += `<li>${type}: ${count}个</li>`;
+                }
+                html += '</ul>';
+            }
+
+            const alertHtml = `
+                <div class="alert alert-info alert-dismissible fade show" role="alert">
+                    ${html}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+
+            document.querySelector('.card-body').insertAdjacentHTML('beforeend', alertHtml);
+        })
+        .catch(error => {
+            console.error('获取统计失败:', error);
+            showToast('获取统计失败', 'error');
+        });
+}
+
+// 监听下载完成事件
+if (typeof socket !== 'undefined') {
+    socket.on('material_download_complete', function(data) {
+        showToast(`素材下载完成: ${data.material.title}`, 'success');
+        // 可以在这里刷新项目文件列表
+    });
+
+    socket.on('material_download_error', function(data) {
+        showToast(`素材下载失败: ${data.error}`, 'error');
+    });
+}
+
+// 工具函数：获取文件图标
+function getFileIcon(fileType) {
+    const iconMap = {
+        'image': 'bi-image',
+        'video': 'bi-camera-video', 
+        'audio': 'bi-music-note',
+        'bgm': 'bi-music-note-beamed'
+    };
+    return iconMap[fileType] || 'bi-file-earmark';
+}
+
+// 显示素材大视图模态框
+function showMaterialsModal() {
+    fetch(`/api/projects/${PROJECT_ID}/materials`)
+    .then(response => response.json())
+    .then(data => {
+        showMaterialsGridModal(data);
+    })
+    .catch(error => {
+        console.error('加载素材失败:', error);
+        showNotification('加载素材失败', 'error');
+    });
+}
+
+// 显示网格视图模态框
+function showMaterialsGridModal(materials) {
+    const modalHtml = `
+        <div class="modal fade" id="materialsGridModal" tabindex="-1">
+            <div class="modal-dialog modal-xl">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="bi bi-collection me-2"></i>项目素材管理
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-outline-success btn-sm" onclick="selectAllMaterialsInModal()">
+                                        <i class="bi bi-check-all"></i> 全选
+                                    </button>
+                                    <button class="btn btn-outline-secondary btn-sm" onclick="clearAllMaterialsInModal()">
+                                        <i class="bi bi-x-circle"></i> 清空
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="col-md-6 text-end">
+                                <span class="badge bg-info" id="modal-materials-count">总计: ${materials.length}</span>
+                                <span class="badge bg-success" id="modal-selected-count">已选: ${materials.filter(m => isProjectMaterialSelected(m)).length}</span>
+                            </div>
+                        </div>
+                        <div class="row" id="materials-grid-container">
+                            ${renderMaterialsGrid(materials)}
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                        <button type="button" class="btn btn-primary" onclick="applyMaterialSelections()">
+                            <i class="bi bi-check"></i> 应用选择
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    // 移除已存在的模态框
+    const existingModal = document.getElementById('materialsGridModal');
+    if (existingModal) existingModal.remove();
+    
+    // 添加到页面
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    
+    // 显示模态框
+    const modal = new bootstrap.Modal(document.getElementById('materialsGridModal'));
+    modal.show();
+    
+    // 绑定复选框事件
+    document.querySelectorAll('.modal-material-checkbox').forEach(cb => {
+        cb.addEventListener('change', updateModalSelectedCount);
+    });
+    
+    // 模态框关闭时清理
+    modal._element.addEventListener('hidden.bs.modal', () => {
+        modal._element.remove();
+    });
+}
+
+// 渲染素材网格
+function renderMaterialsGrid(materials) {
+    if (materials.length === 0) {
+        return '<div class="col-12 text-center py-5"><i class="bi bi-inbox text-muted fs-1"></i><p class="text-muted mt-2">暂无素材</p></div>';
+    }
+    
+    let html = '';
+    materials.forEach(material => {
+        const isSelected = isProjectMaterialSelected(material);
+        const fileIcon = getFileIcon(material.type);
+        const qualityScore = material.material_metadata?.quality_score ? Math.round(material.material_metadata.quality_score * 100) : null;
+        
+        html += `
+            <div class="col-lg-3 col-md-4 col-sm-6 mb-3">
+                <div class="card material-card-grid h-100 ${isSelected ? 'border-success' : ''}" data-material-id="${material.material_id}">
+                    <div class="card-body p-3">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div class="form-check">
+                                <input class="form-check-input modal-material-checkbox" type="checkbox" 
+                                       ${isSelected ? 'checked' : ''} 
+                                       data-material-id="${material.material_id}">
+                            </div>
+                            <i class="${fileIcon} fs-2 text-primary"></i>
+                        </div>
+                        
+                        <h6 class="card-title text-truncate" title="${material.filename}">${material.filename}</h6>
+                        
+                        <div class="mb-2">
+                            <div class="d-flex flex-wrap gap-1">
+                                <span class="badge bg-${material.source === 'material_collector' ? 'warning' : 'secondary'} badge-sm">
+                                    ${material.source === 'material_collector' ? '智能收集' : '手动上传'}
+                                </span>
+                                <span class="badge bg-info badge-sm">${material.type}</span>
+                                ${qualityScore ? `<span class="badge bg-success badge-sm">质量: ${qualityScore}%</span>` : ''}
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between align-items-center text-muted small">
+                            <span>${(material.size / 1024).toFixed(1)}KB</span>
+                            <span>${material.upload_time ? new Date(material.upload_time).toLocaleDateString() : ''}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    
+    return html;
+}
+
+// 模态框中的全选功能
+function selectAllMaterialsInModal() {
+    document.querySelectorAll('.modal-material-checkbox').forEach(cb => {
+        cb.checked = true;
+    });
+    updateModalSelectedCount();
+}
+
+// 模态框中的清空功能
+function clearAllMaterialsInModal() {
+    document.querySelectorAll('.modal-material-checkbox').forEach(cb => {
+        cb.checked = false;
+    });
+    updateModalSelectedCount();
+}
+
+// 更新模态框中的选择计数
+function updateModalSelectedCount() {
+    const selectedCount = document.querySelectorAll('.modal-material-checkbox:checked').length;
+    const countElement = document.getElementById('modal-selected-count');
+    if (countElement) {
+        countElement.textContent = `已选: ${selectedCount}`;
+    }
+}
+
+// 应用模态框中的选择
+function applyMaterialSelections() {
+    const materialIds = [];
+    
+    // 收集所有选中的素材ID
+    document.querySelectorAll('.modal-material-checkbox:checked').forEach(cb => {
+        materialIds.push(cb.dataset.materialId);
+    });
+    
+    if (materialIds.length === 0) {
+        showNotification('请选择要应用的素材', 'warning');
+        return;
+    }
+    
+    // 批量应用选择
+    let completed = 0;
+    const total = materialIds.length;
+    
+    materialIds.forEach(materialId => {
+        addMaterialToProject(materialId)
+        .then(() => {
+            completed++;
+            if (completed === total) {
+                showNotification(`已成功选择 ${total} 个素材`, 'success');
+                // 关闭模态框
+                const modal = bootstrap.Modal.getInstance(document.getElementById('materialsGridModal'));
+                if (modal) modal.hide();
+                // 刷新主界面
+                loadDownloadedMaterials();
+            }
+        })
+        .catch(error => {
+            console.error('添加素材失败:', error);
+        });
+    });
+}
+
+// 图片相关功能
+
+// 切换图片批量选择模式
+function toggleImageSelectionMode() {
+    // 确保变量已初始化
+    if (typeof window.imageSelectionMode === 'undefined') {
+        window.imageSelectionMode = false;
+    }
+    
+    window.imageSelectionMode = !window.imageSelectionMode;
+    
+    console.log('🔍 [选择模式调试] 切换选择模式:', window.imageSelectionMode ? '进入' : '退出');
+    
+    const checkboxes = document.querySelectorAll('.image-checkbox');
+    const batchDeleteBtn = document.getElementById('batch-delete-btn');
+    const selectedCount = document.getElementById('selected-count');
+    const toggleBtn = document.querySelector('[onclick="toggleImageSelectionMode()"]');
+    
+    console.log('🔍 [选择模式调试] 找到的复选框容器数量:', checkboxes.length);
+    
+    if (window.imageSelectionMode) {
+        // 进入选择模式
+        checkboxes.forEach(cb => cb.style.display = 'block');
+        batchDeleteBtn.style.display = 'inline-block';
+        selectedCount.style.display = 'inline';
+        toggleBtn.innerHTML = '<i class="bi bi-x-circle"></i> 取消选择';
+        toggleBtn.className = 'btn btn-outline-secondary';
+        
+        // 绑定复选框事件
+        const allCheckboxes = document.querySelectorAll('.image-select-cb');
+        console.log('🔍 [选择模式调试] 进入选择模式，找到复选框数量:', allCheckboxes.length);
+        
+        allCheckboxes.forEach((cb, index) => {
+            console.log(`🔍 [选择模式调试] 复选框 ${index}: 索引=${cb.dataset.index}, 文件名=${cb.dataset.filename}`);
+            cb.addEventListener('change', updateImageSelectionCount);
+        });
+        
+        updateImageSelectionCount();
+    } else {
+        // 退出选择模式
+        checkboxes.forEach(cb => {
+            cb.style.display = 'none';
+            cb.querySelector('input').checked = false;
+        });
+        batchDeleteBtn.style.display = 'none';
+        selectedCount.style.display = 'none';
+        toggleBtn.innerHTML = '<i class="bi bi-check-square"></i> 批量选择';
+        toggleBtn.className = 'btn btn-outline-primary';
+        
+        console.log('🔍 [选择模式调试] 退出选择模式');
+    }
+}
+
+// 更新选择计数
+function updateImageSelectionCount() {
+    const selectedCheckboxes = document.querySelectorAll('.image-select-cb:checked');
+    const selectedNumber = document.getElementById('selected-number');
+    const batchDeleteBtn = document.getElementById('batch-delete-btn');
+    
+    selectedNumber.textContent = selectedCheckboxes.length;
+    
+    // 启用/禁用批量删除按钮
+    batchDeleteBtn.disabled = selectedCheckboxes.length === 0;
+}
+
+// 批量删除图片
+function batchDeleteImages() {
+    const selectedCheckboxes = document.querySelectorAll('.image-select-cb:checked');
+    
+    console.log('🔍 [前端批量删除调试] 开始批量删除操作');
+    console.log('🔍 [前端批量删除调试] 找到的选中复选框数量:', selectedCheckboxes.length);
+    
+    if (selectedCheckboxes.length === 0) {
+        console.log('🔍 [前端批量删除调试] 错误: 没有选中任何图片');
+        showNotification('请选择要删除的图片', 'warning');
+        return;
+    }
+    
+    const filenames = Array.from(selectedCheckboxes).map(cb => cb.dataset.filename);
+    const indices = Array.from(selectedCheckboxes).map(cb => parseInt(cb.dataset.index));
+    
+    console.log('🔍 [前端批量删除调试] 选中的文件名:', filenames);
+    console.log('🔍 [前端批量删除调试] 选中的索引数组:', indices);
+    console.log('🔍 [前端批量删除调试] 准备发送到后端的数据:', { image_indices: indices });
+    
+    // 检查页面上实际显示的图片总数
+    const allImageItems = document.querySelectorAll('[id^="image-item-"]');
+    console.log('🔍 [前端批量删除调试] 页面显示的图片总数:', allImageItems.length);
+    
+    // 检查所有复选框的详细信息
+    console.log('🔍 [前端批量删除调试] 所有图片项详情:');
+    document.querySelectorAll('.image-select-cb').forEach((cb, idx) => {
+        console.log(`    复选框 ${idx}: 索引=${cb.dataset.index}, 文件名=${cb.dataset.filename}, 选中=${cb.checked}`);
+    });
+    
+    if (confirm(`确定要删除选中的 ${selectedCheckboxes.length} 张图片吗？此操作不可撤销。\\n\\n删除的图片：\\n${filenames.join('\\n')}`)) {
+        
+        console.log('🔍 [前端批量删除调试] 用户确认删除，发送请求到后端...');
+        
+        fetch(`/api/projects/${PROJECT_ID}/files/images/batch_delete`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                image_indices: indices
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            console.log('🔍 [前端批量删除调试] 后端响应:', data);
+            
+            if (data.success) {
+                console.log('🔍 [前端批量删除调试] 删除成功');
+                showNotification(data.message, 'success');
+                
+                // 延迟刷新页面
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1500);
+            } else {
+                console.log('🔍 [前端批量删除调试] 删除失败:', data.error);
+                showNotification('删除失败: ' + data.error, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('🔍 [前端批量删除调试] 请求异常:', error);
+            showNotification('批量删除失败', 'error');
+        });
+    }
+}
+
+// 全屏查看图片
+function viewImageFullscreen(projectId, imageIndex, filename) {
+    const imageUrl = `/api/projects/${projectId}/files/images/${imageIndex}/preview`;
+    
+    const modalHtml = `
+        <div class="modal fade" id="imageFullscreenModal" tabindex="-1">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="bi bi-image me-2"></i>${filename}
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body text-center p-0">
+                        <img src="${imageUrl}" class="img-fluid" alt="${filename}" 
+                             style="max-height: 80vh; width: auto;"
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                        <div style="display: none; padding: 50px;">
+                            <i class="bi bi-exclamation-triangle fs-1 text-warning"></i>
+                            <p class="mt-3">图片加载失败</p>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                        <a href="${imageUrl}" class="btn btn-primary" download="${filename}">
+                            <i class="bi bi-download"></i> 下载
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    // 移除已存在的模态框
+    const existingModal = document.getElementById('imageFullscreenModal');
+    if (existingModal) existingModal.remove();
+    
+    // 添加到页面
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    
+    // 显示模态框
+    const modal = new bootstrap.Modal(document.getElementById('imageFullscreenModal'));
+    modal.show();
+    
+    // 模态框关闭时清理
+    modal._element.addEventListener('hidden.bs.modal', () => {
+        modal._element.remove();
+    });
+}
+
+// 初始化图片悬停预览功能
+function initImageHoverPreview() {
+    document.querySelectorAll('.image-preview-area').forEach(area => {
+        const imageUrl = area.dataset.imageUrl;
+        const filename = area.dataset.filename;
+        
+        let hoverTimeout;
+        let previewElement;
+        
+        area.addEventListener('mouseenter', function() {
+            // 延迟显示，避免误触
+            hoverTimeout = setTimeout(() => {
+                showImagePreview(this, imageUrl, filename);
+            }, 500);
+        });
+        
+        area.addEventListener('mouseleave', function() {
+            // 清除延迟
+            if (hoverTimeout) {
+                clearTimeout(hoverTimeout);
+            }
+            
+            // 隐藏预览
+            hideImagePreview();
+        });
+    });
+}
+
+// 显示图片悬停预览
+function showImagePreview(targetElement, imageUrl, filename) {
+    // 创建预览元素
+    const preview = document.createElement('div');
+    preview.id = 'image-hover-preview';
+    preview.className = 'image-hover-preview';
+    preview.innerHTML = `
+        <div class="preview-content">
+            <img src="${imageUrl}" alt="${filename}" class="preview-image">
+            <div class="preview-overlay">
+                <p class="preview-filename">${filename}</p>
+            </div>
+        </div>
+    `;
+    
+    document.body.appendChild(preview);
+    
+    // 定位预览窗口
+    const rect = targetElement.getBoundingClientRect();
+    const previewRect = preview.getBoundingClientRect();
+    
+    let left = rect.right + 10;
+    let top = rect.top;
+    
+    // 防止超出屏幕
+    if (left + previewRect.width > window.innerWidth) {
+        left = rect.left - previewRect.width - 10;
+    }
+    
+    if (top + previewRect.height > window.innerHeight) {
+        top = window.innerHeight - previewRect.height - 10;
+    }
+    
+    preview.style.left = left + 'px';
+    preview.style.top = top + 'px';
+    preview.style.display = 'block';
+    
+    // 添加动画
+    setTimeout(() => {
+        preview.classList.add('show');
+    }, 10);
+}
+
+// 隐藏图片预览
+function hideImagePreview() {
+    const preview = document.getElementById('image-hover-preview');
+    if (preview) {
+        preview.classList.remove('show');
+        setTimeout(() => {
+            preview.remove();
+        }, 200);
+    }
+}
+
+// 调试项目图片状态
+function debugProjectImages() {
+    console.log('🔍 [调试] 开始调试项目图片状态...');
+    
+    fetch(`/api/projects/${PROJECT_ID}/files/images/debug`)
+        .then(response => response.json())
+        .then(data => {
+            console.log('🔍 [调试] 后端图片调试结果:', data);
+            
+            // 在页面上显示调试信息
+            const debugInfo = `
+                <div class="alert alert-info alert-dismissible fade show mt-3" role="alert">
+                    <h6><i class="bi bi-bug me-2"></i>图片状态调试信息</h6>
+                    <p><strong>项目ID:</strong> ${data.project_id}</p>
+                    <p><strong>后端存储图片数量:</strong> ${data.total_images_in_db}</p>
+                    <p><strong>前端显示图片数量:</strong> ${document.querySelectorAll('[id^="image-item-"]').length}</p>
+                    <p><strong>项目更新时间:</strong> ${data.project_updated_at}</p>
+                    <details>
+                        <summary>详细图片列表 (点击展开)</summary>
+                        <pre style="font-size: 12px; max-height: 300px; overflow-y: auto;">${JSON.stringify(data.images_detail, null, 2)}</pre>
+                    </details>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            
+            // 插入到图片卡片区域
+            const cardBody = document.querySelector('#image-preview').parentNode;
+            cardBody.insertAdjacentHTML('beforeend', debugInfo);
+            
+            // 检查数量不一致
+            if (data.total_images_in_db !== document.querySelectorAll('[id^="image-item-"]').length) {
+                console.warn('⚠️ [调试] 发现数量不一致!');
+                console.warn('⚠️ [调试] 后端存储:', data.total_images_in_db);
+                console.warn('⚠️ [调试] 前端显示:', document.querySelectorAll('[id^="image-item-"]').length);
+                
+                alert(`发现数量不一致！\n后端存储: ${data.total_images_in_db} 张\n前端显示: ${document.querySelectorAll('[id^="image-item-"]').length} 张\n\n详细信息请查看控制台和页面下方的调试信息。`);
+            } else {
+                console.log('✅ [调试] 数量一致，无问题');
+            }
+        })
+        .catch(error => {
+            console.error('🔍 [调试] 调试请求失败:', error);
+            showNotification('调试请求失败', 'error');
+        });
+}
+</script>
+<style>
+    .material-card {
+        transition: all 0.3s ease;
+        border: 2px solid transparent;
+    }
+
+    .material-card:hover {
+        border-color: #0d6efd;
+        transform: translateY(-2px);
+    }
+
+    .material-card.selected {
+        border-color: #0d6efd;
+        background-color: rgba(13, 110, 253, 0.1);
+    }
+
+    .material-thumbnail {
+        width: 100%;
+        height: 120px;
+        object-fit: cover;
+        border-radius: 4px;
+    }
+
+    .material-info {
+        padding: 8px;
+    }
+
+    .quality-badge {
+        font-size: 0.75rem;
+    }
+
+    #material-results-container .row {
+        margin: 0;
+    }
+
+    #material-results-container .col-md-4 {
+        padding: 8px;
+    }
+
+    /* 确保模态框内容不会溢出 */
+    .modal-xl {
+        max-width: 90vw;
+    }
+
+    .modal-body {
+        padding: 1rem;
+    }
+
+    /* 智能建议和统计信息的样式 */
+    .suggestion-alert {
+        margin-top: 1rem;
+        max-height: 200px;
+        overflow-y: auto;
+    }
+    
+    /* 紧凑列表样式 */
+    .material-item-compact {
+        transition: background-color 0.2s ease;
+        cursor: pointer;
+    }
+    
+    .material-item-compact:hover {
+        background-color: #f8f9fa;
+    }
+    
+    .material-item-compact:last-child {
+        border-bottom: none !important;
+    }
+    
+    .badge-sm {
+        font-size: 0.7rem;
+        padding: 0.2rem 0.4rem;
+    }
+    
+    /* 网格卡片样式 */
+    .material-card-grid {
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
+    
+    .material-card-grid:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+    
+    .material-card-grid.border-success {
+        border-width: 2px;
+        background-color: rgba(25, 135, 84, 0.05);
+    }
+    
+    /* 图片预览相关样式 */
+    .image-card {
+        transition: all 0.3s ease;
+    }
+    
+    .image-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+    
+    .image-checkbox {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        z-index: 10;
+        background: rgba(255,255,255,0.9);
+        border-radius: 4px;
+        padding: 5px;
+    }
+    
+    .image-icon-container {
+        position: relative;
+        display: inline-block;
+    }
+    
+    .image-hover-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0,0,0,0.7);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        transition: opacity 0.3s ease;
+        border-radius: 8px;
+    }
+    
+    .image-preview-area:hover .image-hover-overlay {
+        opacity: 1;
+    }
+    
+    .image-preview-card {
+        position: relative;
+    }
+    
+    /* 悬停预览窗口样式 */
+    .image-hover-preview {
+        position: fixed;
+        z-index: 9999;
+        background: white;
+        border: 2px solid #dee2e6;
+        border-radius: 8px;
+        box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+        overflow: hidden;
+        opacity: 0;
+        transform: scale(0.9);
+        transition: all 0.2s ease;
+        max-width: 300px;
+        max-height: 300px;
+    }
+    
+    .image-hover-preview.show {
+        opacity: 1;
+        transform: scale(1);
+    }
+    
+    .preview-content {
+        position: relative;
+    }
+    
+    .preview-image {
+        width: 100%;
+        height: auto;
+        max-width: 300px;
+        max-height: 250px;
+        object-fit: cover;
+        display: block;
+    }
+    
+    .preview-overlay {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: linear-gradient(transparent, rgba(0,0,0,0.7));
+        color: white;
+        padding: 15px 10px 10px;
+    }
+    
+    .preview-filename {
+        margin: 0;
+        font-size: 0.8rem;
+        font-weight: 500;
+        text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+    }
+    
+    /* 批量选择模式样式 */
+    .image-card.selected {
+        border-color: #198754;
+        background-color: rgba(25, 135, 84, 0.05);
+    }
+    
+    /* 动作按钮样式 */
+    .action-buttons .btn {
+        transition: all 0.2s ease;
+    }
+    
+    .action-buttons .btn:hover {
+        transform: translateY(-1px);
+    }
+
+    .ai-function-card {
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.ai-function-card:hover {
+    transform: translateY(-2px);
+}
+
+.ai-function-card .card {
+    transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    border-radius: 1rem;
+}
+
+.ai-function-card:hover .card {
+    box-shadow: 0 10px 30px rgba(0,0,0,0.15) !important;
+}
+
+.ai-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(var(--bs-primary-rgb), 0.1) 0%, rgba(var(--bs-primary-rgb), 0.05) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto;
+}
+
+.ai-function-card:hover .ai-icon {
+    background: linear-gradient(135deg, rgba(var(--bs-primary-rgb), 0.2) 0%, rgba(var(--bs-primary-rgb), 0.1) 100%);
+}
+
+.ai-function-card .btn {
+    transition: all 0.3s ease;
+    border-radius: 2rem;
+    padding: 0.5rem 1.5rem;
+}
+
+.ai-function-card:hover .btn {
+    transform: scale(1.05);
+}
+
+.form-select option {
+    padding: 0.5rem;
+}
+
+.alert-light {
+    background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%) !important;
+}
+
+#ai-status .alert {
+    border-radius: 1rem;
+    background: linear-gradient(135deg, rgba(13, 202, 240, 0.1) 0%, rgba(13, 202, 240, 0.05) 100%);
+}
+
+/* AI功能按钮优化 */
+.ai-function-card .btn {
+    min-height: 40px; /* 设置最小高度 */
+    white-space: nowrap; /* 防止换行 */
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%; /* 占满容器宽度 */
+}
+
+/* AI功能卡片内容区域 */
+.ai-function-card .card-body {
+    min-height: 180px; /* 设置最小高度保持一致 */
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.ai-function-card .card-text {
+    font-size: 0.8rem; /* 稍微缩小描述文字 */
+    line-height: 1.3;
+    margin-bottom: 1rem !important;
+}
+
+/* 确保所有AI功能卡片高度一致 */
+.ai-function-card .card {
+    height: 100%;
+    min-height: 200px;
+}
+
+/* 图标容器 */
+.ai-function-card .ai-icon {
+    margin-bottom: 0.75rem !important;
+}
+
+/* 标题文字 */
+.ai-function-card .card-title {
+    font-size: 0.95rem;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+}
+</style>
+
+
+</body>
+</html>

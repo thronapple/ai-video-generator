@@ -1,0 +1,731 @@
+{% extends "base.html" %}
+{% block title %}热榜话题 - 视频制作助手{% endblock %}
+
+{% block head %}
+<!-- 热榜页面样式已移至全局CSS文件 /static/css/style.css -->
+{% endblock %}
+
+{% block content %}
+<div class="trending-container">
+    <div class="page-header mb-4">
+        <h1 class="display-6">
+            <i class="fas fa-fire text-warning me-2"></i>
+            热榜话题
+        </h1>
+        <p class="text-muted">发现热门话题，创作优质视频内容</p>
+    </div>
+
+    <!-- 控制面板 -->
+    <div class="control-panel">
+        <div class="row align-items-center">
+            <div class="col-md-4">
+                <label class="form-label">领域筛选</label>
+                <select class="form-select" id="domainFilter">
+                    <option value="">全部领域</option>
+                    <option value="科技">科技</option>
+                    <option value="教育">教育</option>
+                    <option value="商业">商业</option>
+                    <option value="娱乐">娱乐</option>
+                    <option value="生活">生活</option>
+                    <option value="时事">时事</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">推荐数量</label>
+                <select class="form-select" id="limitFilter">
+                    <option value="5">前5个</option>
+                    <option value="10" selected>前10个</option>
+                    <option value="15">前15个</option>
+                    <option value="20">前20个</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">&nbsp;</label>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-primary flex-fill" id="collectButton">
+                        <i class="fas fa-sync-alt me-1"></i>
+                        更新热榜
+                    </button>
+                    <button class="btn btn-success flex-fill" id="recommendButton">
+                        <i class="fas fa-star me-1"></i>
+                        获取推荐
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 推荐面板 -->
+    <div id="recommendationPanel" class="recommendation-panel" style="display: none;">
+        <div class="recommendation-title">
+            <i class="fas fa-star"></i>
+            智能推荐分析
+        </div>
+        <div id="recommendationSummary" class="recommendation-summary"></div>
+        <div>
+            <strong>热门关键词：</strong>
+            <div id="trendingKeywords" class="trending-keywords"></div>
+        </div>
+    </div>
+
+    <!-- 平台标签 -->
+    <ul class="nav nav-tabs platform-tabs" id="platformTabs">
+        <li class="nav-item">
+            <a class="nav-link active" href="#" data-platform="all">全部平台</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="#" data-platform="weibo">
+                <i class="fab fa-weibo text-danger me-1"></i>微博
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="#" data-platform="zhihu">
+                <i class="fas fa-question-circle text-primary me-1"></i>知乎
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="#" data-platform="douyin">
+                <i class="fas fa-music text-dark me-1"></i>抖音
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="#" data-platform="baidu">
+                <i class="fas fa-search text-success me-1"></i>百度
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="#" data-platform="toutiao">
+                <i class="fas fa-newspaper text-warning me-1"></i>头条
+            </a>
+        </li>
+    </ul>
+
+    <!-- 数据状态显示 -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="text-muted small" id="lastRefreshTime">
+            正在加载数据状态...
+        </div>
+        <div class="text-muted small">
+            <i class="fas fa-sync-alt me-1"></i>
+            自动刷新已启用
+        </div>
+    </div>
+
+    <!-- 话题列表 -->
+    <div id="topicsContainer">
+        <div class="loading-spinner">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">加载中...</span>
+            </div>
+            <p class="mt-2 text-muted">正在加载热榜数据...</p>
+        </div>
+    </div>
+</div>
+
+<!-- 创建项目模态框 -->
+<div class="modal fade" id="createProjectModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">基于热榜话题创建项目</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="createProjectForm">
+                    <div class="mb-3">
+                        <label class="form-label">话题标题</label>
+                        <input type="text" class="form-control" id="topicTitle" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">建议角度</label>
+                        <textarea class="form-control" id="suggestedAngle" rows="3" readonly></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">目标受众</label>
+                        <select class="form-select" id="targetAudience">
+                            <option value="大众">大众</option>
+                            <option value="年轻人">年轻人</option>
+                            <option value="专业人士">专业人士</option>
+                            <option value="学生">学生</option>
+                        </select>
+                    </div>
+                    <input type="hidden" id="hiddenPlatform">
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="confirmCreateProject()">创建项目</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+// 全局变量
+let currentPlatform = 'all';
+let currentRecommendations = [];
+
+// 检查jQuery是否可用
+if (typeof $ === 'undefined') {
+    console.error('jQuery未加载！');
+}
+
+// 页面加载完成后初始化
+$(document).ready(function() {
+    loadTrendingTopics();
+    
+    // 设置自动刷新
+    setInterval(function() {
+        // 每30秒自动检查并刷新数据
+        loadTrendingTopics();
+    }, 30000);
+    
+    // 平台切换
+    $('.platform-tabs .nav-link').click(function(e) {
+        e.preventDefault();
+        $('.platform-tabs .nav-link').removeClass('active');
+        $(this).addClass('active');
+        currentPlatform = $(this).data('platform');
+        loadTrendingTopics();
+    });
+    
+    // 领域筛选变化时重新获取推荐
+    $('#domainFilter, #limitFilter').change(function() {
+        if (currentRecommendations.length > 0) {
+            getRecommendations();
+        }
+    });
+    
+    // 绑定按钮事件
+    $('#collectButton').click(function() {
+        collectTrendingTopics();
+    });
+    
+    $('#recommendButton').click(function() {
+        getRecommendations();
+    });
+    
+    // 使用事件委托处理创建项目按钮点击
+    $(document).on('click', '.btn-create-project', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        
+        const title = $(this).data('topic-title');
+        const suggestedAngle = $(this).data('suggested-angle');
+        const platform = $(this).data('platform');
+        
+        showCreateProjectModal(title, suggestedAngle, platform);
+    });
+});
+
+// 显示创建项目模态框 - 全局函数
+window.showCreateProjectModal = function(title, suggestedAngle, platform) {
+    
+    try {
+        // 填充表单数据
+        $('#topicTitle').val(title);
+        $('#suggestedAngle').val(suggestedAngle || '常规解读型 - 热点事件分析');
+        $('#hiddenPlatform').val(platform);
+
+        // 使用标准Bootstrap模态框
+        const modalElement = document.getElementById('createProjectModal');
+        
+        console.log('显示模态框...', modalElement);
+        
+        // 将模态框移动到body顶层（最佳实践）
+        if (modalElement.parentNode !== document.body) {
+            document.body.appendChild(modalElement);
+        }
+        
+        // 使用Bootstrap的Modal API
+        const modal = new bootstrap.Modal(modalElement, {
+            backdrop: true,
+            keyboard: true,
+            focus: true
+        });
+        
+        modal.show();
+        
+        // 强制确保show类被添加和pointer-events设置
+        setTimeout(() => {
+            if (!modalElement.classList.contains('show')) {
+                console.log('强制添加show类');
+                modalElement.classList.add('show');
+            }
+            
+            // 强制设置pointer-events
+            modalElement.style.pointerEvents = 'auto';
+            const modalDialog = modalElement.querySelector('.modal-dialog');
+            const modalContent = modalElement.querySelector('.modal-content');
+            if (modalDialog) modalDialog.style.pointerEvents = 'auto';
+            if (modalContent) modalContent.style.pointerEvents = 'auto';
+            
+            // 确保所有表单元素都可以交互
+            modalElement.querySelectorAll('input, button, select, textarea').forEach(el => {
+                el.style.pointerEvents = 'auto';
+            });
+            
+            // 添加调试信息
+            const computedStyle = window.getComputedStyle(modalElement);
+            console.log('模态框状态检查:', {
+                isVisible: modalElement.style.display,
+                hasShowClass: modalElement.classList.contains('show'),
+                zIndex: computedStyle.zIndex,
+                position: computedStyle.position,
+                display: computedStyle.display,
+                visibility: computedStyle.visibility,
+                opacity: computedStyle.opacity,
+                transform: computedStyle.transform,
+                top: computedStyle.top,
+                left: computedStyle.left,
+                width: computedStyle.width,
+                height: computedStyle.height,
+                modalInstance: modal
+            });
+        }, 100);
+    } catch (error) {
+        console.error('Modal显示错误:', error);
+        alert('显示模态框时出错: ' + error.message);
+    }
+}
+
+// 确认创建项目 - 全局函数
+window.confirmCreateProject = function() {
+    
+    try {
+        const formData = {
+            topic_title: $('#topicTitle').val(),
+            suggested_angle: $('#suggestedAngle').val(),
+            platform: $('#hiddenPlatform').val(),
+            target_audience: $('#targetAudience').val()
+        };
+
+        // 禁用按钮，防止重复提交
+        const $submitBtn = $('#createProjectModal .btn-primary');
+        $submitBtn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span>创建中...');
+
+        $.ajax({
+            url: '/api/trending/create_project',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(formData),
+            success: function(data) {
+                if (data.success) {
+                    showSuccess(`项目创建成功：${data.project_name}`);
+                    hideCustomModal();
+                    
+                    // 1.5秒后跳转到项目页面
+                    setTimeout(() => {
+                        window.location.href = `/projects/${data.project_id}`;
+                    }, 1500);
+                } else {
+                    showError('创建项目失败: ' + data.error);
+                    $submitBtn.prop('disabled', false).html('创建项目');
+                }
+            },
+            error: function(xhr, status, error) {
+                showError('请求失败: ' + error);
+                console.error('创建项目错误:', error);
+                $submitBtn.prop('disabled', false).html('创建项目');
+            }
+        });
+    } catch (error) {
+        showError('创建项目时出错: ' + error.message);
+        console.error('创建项目错误:', error);
+    }
+}
+
+// 关闭模态框
+function hideCustomModal() {
+    const modalElement = document.getElementById('createProjectModal');
+    
+    // 使用Bootstrap API关闭模态框
+    const modal = bootstrap.Modal.getInstance(modalElement);
+    if (modal) {
+        modal.hide();
+    }
+}
+
+// 为关闭按钮添加事件监听
+$(document).ready(function() {
+    $(document).on('click', '[data-bs-dismiss="modal"]', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        hideCustomModal();
+    });
+    
+    // ESC键关闭
+    $(document).on('keydown', function(e) {
+        if (e.key === 'Escape' && $('#createProjectModal').hasClass('show')) {
+            hideCustomModal();
+        }
+    });
+});
+
+// 加载热榜话题
+function loadTrendingTopics() {
+    const container = document.getElementById('topicsContainer');
+    container.innerHTML = `
+        <div class="loading-spinner">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">加载中...</span>
+            </div>
+            <p class="mt-2 text-muted">正在加载热榜数据...</p>
+        </div>
+    `;
+    
+    const params = new URLSearchParams({
+        platform: currentPlatform,
+        limit: document.getElementById('limitFilter')?.value || 20
+    });
+    
+    fetch(`/api/trending/topics?${params}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayTopics(data.data);
+                // 显示数据更新时间
+                if (data.timestamp) {
+                    updateLastRefreshTime(data.timestamp);
+                }
+            } else {
+                container.innerHTML = `<div class="alert alert-warning">加载失败: ${data.error}</div>`;
+            }
+        })
+        .catch(error => {
+            container.innerHTML = `<div class="alert alert-danger">请求失败: ${error.message}</div>`;
+        });
+}
+
+// 显示话题
+function displayTopics(topicsData) {
+    const container = document.getElementById('topicsContainer');
+    
+    if (!topicsData || Object.keys(topicsData).length === 0) {
+        container.innerHTML = '<div class="alert alert-info">暂无话题数据</div>';
+        return;
+    }
+    
+    let html = '';
+    Object.entries(topicsData).forEach(([platform, data]) => {
+        if (data.topics && data.topics.length > 0) {
+            data.topics.forEach((topic, index) => {
+                const scoreInfo = currentRecommendations.find(rec => rec.topic.title === topic.title);
+                html += `
+                    <div class="topic-card">
+                        <div class="topic-header">
+                            <span class="topic-rank">${topic.rank}</span>
+                            <span class="platform-badge platform-${topic.platform}">${getPlatformName(topic.platform)}</span>
+                            <span class="topic-time">${formatTime(topic.created_time)}</span>
+                            ${topic.duration_minutes ? `<span class="topic-duration"><i class="fas fa-clock"></i>${formatDuration(topic.duration_minutes)}</span>` : ''}
+                            ${topic.hot_score ? `<span class="topic-hot-score">${formatHotScore(topic.hot_score)}</span>` : ''}
+                        </div>
+                        <div class="topic-title">${topic.title}</div>
+                        ${topic.description ? `<div class="topic-description">${topic.description}</div>` : ''}
+                        ${topic.keywords && topic.keywords.length > 0 ? `
+                            <div class="topic-keywords">
+                                ${topic.keywords.map(keyword => `<span class="keyword-tag">${keyword}</span>`).join('')}
+                            </div>
+                        ` : ''}
+                        ${scoreInfo && scoreInfo.suggested_angle ? `
+                            <div class="video-angle">
+                                <i class="fas fa-lightbulb me-1"></i>
+                                <strong>视频角度：</strong>${scoreInfo.suggested_angle}
+                            </div>
+                        ` : ''}
+                        <div class="topic-actions">
+                            <button class="btn-create-project" data-topic-title="${topic.title.replace(/"/g, '&quot;')}" data-suggested-angle="${scoreInfo ? scoreInfo.suggested_angle.replace(/"/g, '&quot;') : ''}" data-platform="${topic.platform}">
+                                <i class="fas fa-plus me-1"></i>创建项目
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+    });
+    
+    container.innerHTML = `<div class="topics-grid">${html}</div>`;
+}
+
+// 工具函数
+function getPlatformName(platform) {
+    const names = {
+        'weibo': '微博',
+        'zhihu': '知乎',
+        'douyin': '抖音',
+        'baidu': '百度',
+        'toutiao': '头条'
+    };
+    return names[platform] || platform;
+}
+
+function formatHotScore(score) {
+    if (score >= 10000000) {
+        return (score / 10000000).toFixed(1) + '千万';
+    } else if (score >= 10000) {
+        return (score / 10000).toFixed(1) + '万';
+    }
+    return score.toLocaleString();
+}
+
+function formatDuration(minutes) {
+    if (minutes >= 1440) { // 大于等于1天
+        const days = Math.floor(minutes / 1440);
+        const hours = Math.floor((minutes % 1440) / 60);
+        if (hours === 0) {
+            return `${days}天`;
+        }
+        return `${days}天${hours}小时`;
+    } else if (minutes >= 60) { // 大于等于1小时
+        const hours = Math.floor(minutes / 60);
+        const mins = minutes % 60;
+        if (mins === 0) {
+            return `${hours}小时`;
+        }
+        return `${hours}小时${mins}分钟`;
+    } else {
+        return `${minutes}分钟`;
+    }
+}
+
+function formatTime(timeString) {
+    if (!timeString) return '';
+    
+    // 处理两位年份格式，如 "25-06-11 21:20"
+    let time;
+    if (timeString.match(/^\d{2}-\d{2}-\d{2} \d{2}:\d{2}$/)) {
+        // 转换两位年份为四位年份
+        const parts = timeString.split(' ');
+        const datePart = parts[0].split('-');
+        const timePart = parts[1];
+        
+        // 假设两位年份都是21世纪的年份
+        const year = '20' + datePart[0];
+        const month = datePart[1];
+        const day = datePart[2];
+        
+        // 构造标准日期格式 "2025-06-11 21:20"
+        const standardFormat = `${year}-${month}-${day} ${timePart}`;
+        time = new Date(standardFormat);
+    } else {
+        time = new Date(timeString);
+    }
+    
+    // 检查日期是否有效
+    if (isNaN(time.getTime())) {
+        return '时间解析错误';
+    }
+    
+    const now = new Date();
+    const diffMs = now - time;
+    const diffMinutes = Math.floor(diffMs / (1000 * 60));
+    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    
+    if (diffMinutes < 1) {
+        return '刚刚';
+    } else if (diffMinutes < 60) {
+        return `${diffMinutes}分钟前`;
+    } else if (diffHours < 24) {
+        return `${diffHours}小时前`;
+    } else if (diffDays < 7) {
+        return `${diffDays}天前`;
+    } else {
+        // 超过7天显示具体日期
+        return time.toLocaleDateString('zh-CN', {
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    }
+}
+
+function showSuccess(message) {
+    alert('✓ ' + message);
+}
+
+function showError(message) {
+    alert('✗ ' + message);
+}
+
+// 收集热榜话题
+function collectTrendingTopics() {
+    const button = document.getElementById('collectButton');
+    const originalText = button.innerHTML;
+    
+    // 禁用按钮并显示加载状态
+    button.disabled = true;
+    button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>收集中...';
+    
+    fetch('/api/trending/collect', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showSuccess('热榜数据收集完成');
+            // 重新加载话题
+            loadTrendingTopics();
+        } else {
+            showError('收集失败: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('收集热榜失败:', error);
+        showError('收集失败: ' + error.message);
+    })
+    .finally(() => {
+        // 恢复按钮状态
+        button.disabled = false;
+        button.innerHTML = originalText;
+    });
+}
+
+// 获取推荐
+function getRecommendations() {
+    const button = document.getElementById('recommendButton');
+    const originalText = button.innerHTML;
+    const domain = document.getElementById('domainFilter').value;
+    const limit = document.getElementById('limitFilter').value;
+    
+    // 禁用按钮并显示加载状态
+    button.disabled = true;
+    button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>分析中...';
+    
+    const params = new URLSearchParams({
+        platform: currentPlatform,
+        domain: domain,
+        limit: limit
+    });
+    
+    fetch(`/api/trending/recommendations?${params}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                currentRecommendations = data.recommendations || [];
+                displayRecommendations(data);
+                showSuccess('推荐分析完成');
+                // 重新加载话题以显示推荐信息
+                loadTrendingTopics();
+            } else {
+                showError('获取推荐失败: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('获取推荐失败:', error);
+            showError('获取推荐失败: ' + error.message);
+        })
+        .finally(() => {
+            // 恢复按钮状态
+            button.disabled = false;
+            button.innerHTML = originalText;
+        });
+}
+
+// 显示推荐结果
+function displayRecommendations(data) {
+    const panel = document.getElementById('recommendationPanel');
+    const summary = document.getElementById('recommendationSummary');
+    const keywords = document.getElementById('trendingKeywords');
+    
+    if (data.summary) {
+        summary.innerHTML = data.summary;
+    }
+    
+    if (data.trending_keywords && data.trending_keywords.length > 0) {
+        keywords.innerHTML = data.trending_keywords.map(keyword => 
+            `<span class="keyword-badge">${keyword}</span>`
+        ).join('');
+    }
+    
+    panel.style.display = 'block';
+}
+
+// 更新最后刷新时间显示
+function updateLastRefreshTime(timestamp) {
+    const refreshTimeElement = document.getElementById('lastRefreshTime');
+    if (refreshTimeElement) {
+        const date = new Date(timestamp);
+        const timeString = date.toLocaleString('zh-CN');
+        refreshTimeElement.textContent = `最后更新: ${timeString}`;
+    }
+}
+
+// WebSocket连接和事件监听
+$(document).ready(function() {
+    // 初始化Socket.IO连接
+    if (typeof io !== 'undefined') {
+        const socket = io();
+        
+        socket.on('connect', function() {
+            console.log('WebSocket连接成功');
+        });
+        
+        socket.on('disconnect', function() {
+            console.log('WebSocket连接断开');
+        });
+        
+        // 监听热榜数据更新事件
+        socket.on('trending_collection_complete', function(data) {
+            console.log('收到热榜更新事件:', data);
+            showSuccess('热榜数据已更新');
+            // 自动刷新页面数据
+            loadTrendingTopics();
+        });
+        
+        // 监听热榜收集进度
+        socket.on('trending_collection_progress', function(data) {
+            console.log('热榜收集进度:', data);
+            // 显示收集进度提示
+            if (data.progress) {
+                const progressText = `正在收集${data.platform || ''}数据... ${data.progress}%`;
+                updateCollectionStatus(progressText);
+            }
+        });
+        
+        // 监听热榜收集错误
+        socket.on('trending_collection_error', function(data) {
+            console.error('热榜收集失败:', data);
+            showError('热榜数据收集失败: ' + data.error);
+        });
+        
+        // 保存socket引用供其他函数使用
+        window.trendingSocket = socket;
+    } else {
+        console.warn('Socket.IO未加载，实时更新功能不可用');
+    }
+});
+
+// 更新收集状态显示
+function updateCollectionStatus(message) {
+    const statusElement = document.getElementById('collectionStatus');
+    if (!statusElement) {
+        // 创建状态显示元素
+        const statusDiv = document.createElement('div');
+        statusDiv.id = 'collectionStatus';
+        statusDiv.className = 'alert alert-info mt-2';
+        statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>' + message;
+        
+        const container = document.getElementById('topicsContainer');
+        container.parentNode.insertBefore(statusDiv, container);
+    } else {
+        statusElement.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>' + message;
+    }
+    
+    // 3秒后自动隐藏
+    setTimeout(() => {
+        const element = document.getElementById('collectionStatus');
+        if (element) {
+            element.remove();
+        }
+    }, 3000);
+}
+
+
+</script>
+{% endblock %}

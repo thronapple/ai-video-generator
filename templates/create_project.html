@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+
+{% block title %}创建项目 - 视频生成系统{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">
+                    <i class="fas fa-plus me-2"></i>创建新项目
+                </h4>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="/projects/create" id="createProjectForm">
+                    <!-- 基本信息 -->
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="name" class="form-label">项目名称 *</label>
+                            <input type="text" class="form-control" id="name" name="name" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="domain" class="form-label">内容领域 *</label>
+                            <select class="form-select" id="domain" name="domain" required>
+                                {% for domain_key, domain_desc in domains.items() %}
+                                <option value="{{ domain_key }}">{{ domain_desc }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="description" class="form-label">项目描述</label>
+                        <textarea class="form-control" id="description" name="description" rows="3"></textarea>
+                    </div>
+
+                    <!-- 视频设置 -->
+                    <h5 class="mt-4 mb-3">视频设置</h5>
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label for="video_width" class="form-label">视频宽度</label>
+                            <select class="form-select" id="video_width" name="video_width">
+                                <option value="1080">1080 (竖屏)</option>
+                                <option value="1920" selected>1920 (横屏)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="video_height" class="form-label">视频高度</label>
+                            <select class="form-select" id="video_height" name="video_height">
+                                <option value="1920">1920 (竖屏)</option>
+                                <option value="1080" selected>1080 (横屏)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="fps" class="form-label">帧率</label>
+                            <select class="form-select" id="fps" name="fps">
+                                <option value="24">24 FPS</option>
+                                <option value="30" selected>30 FPS</option>
+                                <option value="60">60 FPS</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- 特效设置 -->
+                    <h5 class="mt-4 mb-3">特效设置</h5>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="use_effects" name="use_effects" checked>
+                                <label class="form-check-label" for="use_effects">
+                                    启用视频特效
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="effect_intensity" class="form-label">特效强度</label>
+                            <select class="form-select" id="effect_intensity" name="effect_intensity">
+                                <option value="low">轻微</option>
+                                <option value="medium" selected>中等</option>
+                                <option value="high">强烈</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('projects') }}" class="btn btn-secondary">
+                            <i class="fas fa-arrow-left me-2"></i>返回
+                        </a>
+                        <button type="submit" class="btn btn-primary" id="createProjectBtn">
+                            <i class="fas fa-save me-2"></i>创建项目
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('createProjectForm');
+    const submitBtn = document.getElementById('createProjectBtn');
+    const originalBtnText = submitBtn.innerHTML;
+    let isSubmitting = false;
+    
+    if (form && submitBtn) {
+        console.log('✅ 找到创建项目表单和按钮');
+        
+        // 保障点击提交在有其它点击禁用逻辑时仍能提交
+        submitBtn.addEventListener('click', function(ev) {
+            if (!form) return;
+            if (isSubmitting) return;
+
+            // 先让原生校验通过
+            if (!form.checkValidity()) {
+                return; // 浏览器会显示校验提示
+            }
+
+            // 防止原生点击默认提交流程被其他脚本影响
+            ev.preventDefault();
+
+            // 微任务后触发标准提交流程（包含原生校验和 submit 事件）
+            setTimeout(() => {
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            }, 0);
+        }, true);
+
+        form.addEventListener('submit', function(e) {
+            console.log('📝 表单提交事件触发');
+            
+            // 提交时不基于按钮disabled状态拦截，避免与全局按钮动画冲突
+            isSubmitting = true;
+            
+            // 表单验证
+            const name = document.getElementById('name').value.trim();
+            const domain = document.getElementById('domain').value.trim();
+            
+            if (!name) {
+                alert('请输入项目名称');
+                e.preventDefault();
+                return false;
+            }
+            
+            if (!domain) {
+                alert('请选择内容领域');
+                e.preventDefault();
+                return false;
+            }
+            
+            console.log(`📋 表单数据验证通过: name=${name}, domain=${domain}`);
+            
+            // 显示loading状态
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>创建中...';
+            
+            console.log('🚀 正在提交表单到后端...');
+            
+            // 允许表单正常提交到后端
+            return true;
+        });
+        
+        // 处理表单提交错误的情况
+        window.addEventListener('beforeunload', function() {
+            // 重置按钮状态，防止页面刷新后按钮还是禁用状态
+            if (submitBtn.disabled) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnText;
+            }
+        });
+    } else {
+        console.error('❌ 未找到创建项目表单或按钮元素');
+    }
+});
+</script>
+{% endblock %}

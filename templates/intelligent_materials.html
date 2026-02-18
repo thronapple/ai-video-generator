@@ -1,0 +1,3487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能素材收集与性能优化 - {{ project.name if project else '视频生成系统' }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.7.2/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* CSS变量 - 与主界面保持一致 */
+        :root {
+            --primary-color: #6366f1;
+            --primary-dark: #4f46e5;
+            --primary-light: #8b5cf6;
+            --success-color: #10b981;
+            --success-light: #34d399;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --dark-color: #1f2937;
+            --gray-color: #6b7280;
+            --light-color: #f9fafb;
+            --white-color: #ffffff;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            --radius-md: 0.5rem;
+            --radius-lg: 0.75rem;
+            --radius-xl: 1rem;
+            --transition-smooth: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .performance-card {
+            transition: var(--transition-smooth);
+            border: 2px solid rgba(0, 0, 0, 0.05);
+            border-radius: var(--radius-xl);
+            cursor: pointer;
+            background: linear-gradient(135deg, var(--white-color) 0%, var(--light-color) 100%);
+            box-shadow: var(--shadow-md);
+        }
+
+        .performance-card:hover {
+            transform: translateY(-8px);
+            box-shadow: var(--shadow-xl);
+            border-color: rgba(99, 102, 241, 0.3);
+        }
+
+        .performance-card.selected {
+            border-color: var(--primary-color);
+            background: linear-gradient(135deg, #f8faff 0%, #ede9fe 100%);
+            box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.1), 0 4px 6px -2px rgba(99, 102, 241, 0.05);
+        }
+
+        .material-item {
+            border: 2px solid rgba(0, 0, 0, 0.05);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            margin-bottom: 0;
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            display: flex;
+            flex-direction: column;
+            height: auto;
+            min-height: 480px;
+            width: 100%;
+            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .material-item:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            border-color: rgba(99, 102, 241, 0.3);
+        }
+
+        .material-item.selected {
+            border-color: #10b981;
+            background: linear-gradient(135deg, #f0fff4 0%, #dcfce7 100%);
+            box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.1), 0 4px 6px -2px rgba(16, 185, 129, 0.05);
+        }
+
+        .material-media-container {
+            height: 250px;
+            width: 100%;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #f1f3f4 0%, #e8eaed 100%);
+            border-radius: 0.75rem;
+            overflow: hidden;
+            border: 1px solid rgba(0, 0, 0, 0.05);
+        }
+
+        .material-media-container img,
+        .material-media-container video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .material-item .material-details {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 180px;
+        }
+        
+        .material-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            line-height: 1.4;
+            margin-bottom: 1rem;
+            color: var(--dark-color);
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        
+        .material-source {
+            font-size: 0.95rem;
+            color: var(--gray-color);
+            margin-bottom: 0.75rem;
+            font-weight: 500;
+        }
+        
+        .material-actions {
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            margin-top: auto;
+            padding-top: 1.25rem;
+        }
+
+        .score-badge {
+            font-size: 0.8em;
+            padding: 0.375rem 0.75rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            letter-spacing: 0.025em;
+        }
+
+        .requirement-card {
+            border: 2px solid rgba(99, 102, 241, 0.1);
+            border-left: 4px solid #6366f1;
+            border-radius: 1rem;
+            background: linear-gradient(135deg, #f8faff 0%, #ffffff 100%);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            position: relative;
+        }
+
+        .priority-stars {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            display: flex;
+            gap: 0.1rem;
+            z-index: 10;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 0.5rem;
+            padding: 0.25rem 0.5rem;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(251, 191, 36, 0.2);
+        }
+
+        .priority-stars i {
+            color: #fbbf24;
+            font-size: 0.875rem;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s ease;
+        }
+
+        .priority-stars i:hover {
+            transform: scale(1.2);
+        }
+
+        .analysis-progress {
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            color: white;
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.1), 0 4px 6px -2px rgba(99, 102, 241, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .collection-progress {
+            background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
+            color: white;
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.1), 0 4px 6px -2px rgba(16, 185, 129, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .breadcrumb-nav {
+            background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            border-radius: 1rem;
+            padding: 1.25rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+        }
+
+        .material-item.downloaded {
+            border-color: #10b981;
+            background: linear-gradient(135deg, #f0fff4 0%, #dcfce7 100%);
+            opacity: 0.85;
+            position: relative;
+        }
+        
+        .material-item.downloaded::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
+            border-radius: 1rem 1rem 0 0;
+        }
+
+        .downloaded-badge {
+            z-index: 10;
+            background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 2px 4px -1px rgba(16, 185, 129, 0.1);
+        }
+
+        /* 面包屑导航增强 */
+.breadcrumb-nav-enhanced {
+    background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+    border: 1px solid rgba(0,0,0,0.05);
+}
+
+.breadcrumb-nav-enhanced .breadcrumb-item a {
+    color: var(--bs-primary);
+    transition: all 0.3s ease;
+}
+
+.breadcrumb-nav-enhanced .breadcrumb-item a:hover {
+    color: var(--bs-primary);
+    text-decoration: underline;
+}
+
+/* 性能配置卡片 */
+.performance-card {
+    transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    cursor: pointer;
+    border-radius: 1rem;
+    position: relative;
+}
+
+.performance-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+}
+
+.performance-card.selected {
+    border: 2px solid var(--bs-primary) !important;
+    background: linear-gradient(135deg, rgba(var(--bs-primary-rgb), 0.05) 0%, rgba(var(--bs-primary-rgb), 0.02) 100%);
+}
+
+.performance-card.selected::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: var(--bs-primary);
+    border-radius: 1rem 1rem 0 0;
+}
+
+.config-badge {
+    position: absolute;
+    top: -10px;
+    right: 20px;
+}
+
+.config-icon {
+    width: 80px;
+    height: 80px;
+    background: linear-gradient(135deg, rgba(var(--bs-primary-rgb), 0.1) 0%, rgba(var(--bs-primary-rgb), 0.05) 100%);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto;
+}
+
+.config-details .detail-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.25rem 0;
+    border-bottom: 1px solid rgba(0,0,0,0.05);
+    font-size: 0.9rem;
+}
+
+.performance-indicators {
+    margin-top: 1rem;
+}
+
+.indicator-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+.rating {
+    display: flex;
+    gap: 0.25rem;
+}
+
+/* 信息卡片 */
+.info-card {
+    border: 2px solid rgba(0, 0, 0, 0.05);
+    border-radius: 1rem;
+    background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+    transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+.info-card:hover {
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    transform: translateY(-5px);
+    border-color: rgba(99, 102, 241, 0.2);
+}
+
+.info-grid .info-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid rgba(0,0,0,0.05);
+}
+
+.info-grid .info-item:last-child {
+    border-bottom: none;
+}
+
+.time-estimate .estimate-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid rgba(0,0,0,0.05);
+}
+
+.time-estimate .estimate-item:last-child {
+    border-bottom: none;
+}
+
+.estimate-value {
+    font-size: 1.1rem;
+}
+
+/* 收集步骤 */
+.collection-steps {
+    margin-bottom: 2rem;
+}
+
+.step-card {
+    display: flex;
+    align-items: flex-start;
+    padding: 1.5rem;
+    border: 2px solid #e9ecef;
+    border-radius: 1rem;
+    transition: all 0.3s ease;
+    position: relative;
+    height: 100%;
+}
+
+.step-card.active {
+    border-color: var(--bs-primary);
+    background: linear-gradient(135deg, rgba(var(--bs-primary-rgb), 0.05) 0%, rgba(var(--bs-primary-rgb), 0.02) 100%);
+}
+
+.step-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+}
+
+.step-number {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--bs-primary);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    margin-right: 1rem;
+    flex-shrink: 0;
+}
+
+.step-card:not(.active) .step-number {
+    background: #6c757d;
+}
+
+.step-content {
+    flex-grow: 1;
+}
+
+.step-title {
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+}
+
+.step-desc {
+    color: #6c757d;
+    font-size: 0.9rem;
+    margin-bottom: 0;
+    line-height: 1.5;
+}
+
+/* 进度区域 */
+.progress-section {
+    margin: 1.5rem 0;
+}
+
+.progress-card {
+    animation: fadeInUp 0.5s ease;
+}
+
+.progress {
+    height: 8px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.3);
+}
+
+.progress-bar {
+    border-radius: 10px;
+}
+
+/* 需求容器 */
+.requirements-container {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.requirement-card {
+    border: 1px solid #e9ecef;
+    border-radius: 1rem;
+    padding: 1.5rem;
+    background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+    border-left: 4px solid var(--bs-primary);
+    transition: all 0.3s ease;
+}
+
+.requirement-card:hover {
+    transform: translateX(5px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+}
+
+/* 动画 */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+    .performance-card {
+        margin-bottom: 1rem;
+    }
+
+    .step-card {
+        margin-bottom: 1rem;
+    }
+
+    .config-details .detail-item {
+        font-size: 0.8rem;
+    }
+
+    .collection-controls .btn {
+        width: 100%;
+        margin-bottom: 0.5rem;
+    }
+}
+
+        /* 智能收集区域卡片边界增强 */
+.collection-steps .step-card {
+    border: 2px solid #e9ecef !important; /* 增强边框 */
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08); /* 添加阴影 */
+}
+
+.collection-steps .step-card.active {
+    border-color: var(--bs-primary) !important;
+    box-shadow: 0 4px 12px rgba(var(--bs-primary-rgb), 0.15);
+}
+
+/* 性能优化配置标题颜色修复 */
+.card-header.bg-gradient h5 {
+    color: #1f2937 !important; /* 改为深色字体 */
+    font-weight: 700;
+}
+
+.card-header.bg-gradient small {
+    color: #4b5563 !important; /* 副标题也改为深色 */
+}
+
+/* 如果需要保持渐变背景但改善对比度 */
+.card-header.bg-gradient {
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%) !important;
+    color: #1f2937 !important;
+}
+
+        /* 审核区域样式 */
+#materials-review {
+    min-height: 200px;
+}
+
+.review-section {
+    border: 1px solid #e9ecef;
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.materials-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.5rem;
+    margin: 0;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+    .materials-grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+    
+    .material-item {
+        min-height: 400px;
+        padding: 1.25rem;
+    }
+    
+    .material-media-container {
+        height: 200px;
+    }
+}
+
+@media (min-width: 769px) and (max-width: 1199px) {
+    .materials-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1.25rem;
+    }
+}
+
+@media (min-width: 1400px) {
+    .materials-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1.75rem;
+    }
+    
+    .material-item {
+        min-height: 520px;
+        padding: 1.75rem;
+    }
+    
+    .material-media-container {
+        height: 280px;
+    }
+}
+
+        /* 现代化UI增强 */
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .hover-lift {
+            transition: var(--transition-smooth);
+        }
+
+        .hover-lift:hover {
+            transform: translateY(-3px);
+        }
+
+        .fade-in-up {
+            animation: fadeInUp 0.6s ease-out forwards;
+            opacity: 0;
+            transform: translateY(30px);
+        }
+
+        @keyframes fadeInUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* 按钮优化 */
+        .btn {
+            border-radius: var(--radius-lg);
+            font-weight: 600;
+            transition: var(--transition-smooth);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+            border: none;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, var(--success-color) 0%, var(--success-light) 100%);
+            border: none;
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, var(--warning-color) 0%, #fbbf24 100%);
+            border: none;
+        }
+
+        /* 进度条优化 */
+        .progress {
+            border-radius: var(--radius-lg);
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
+        }
+
+        .progress-bar {
+            border-radius: var(--radius-lg);
+        }
+
+        /* 徽章优化 */
+        .badge {
+            border-radius: var(--radius-md);
+            font-weight: 600;
+            padding: 0.5rem 0.75rem;
+        }
+
+        /* 卡片悬浮时的额外效果 */
+        .material-item:hover,
+        .requirement-card:hover,
+        .performance-card:hover,
+        .info-card:hover {
+            animation: glow 0.3s ease-out forwards;
+        }
+
+        @keyframes glow {
+            to {
+                box-shadow: var(--shadow-xl), 0 0 20px rgba(99, 102, 241, 0.1);
+            }
+        }
+    </style>
+</head>
+<body>
+<!-- 导航面包屑 -->
+<div class="container-fluid mt-3">
+    <div class="breadcrumb-nav-enhanced p-4 rounded-3 border-0 shadow-soft mb-4">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-2">
+                <li class="breadcrumb-item">
+                    <a href="{{ url_for('projects') }}" class="text-decoration-none">
+                        <i class="fas fa-folder me-1"></i>项目列表
+                    </a>
+                </li>
+                {% if project_id != 'test_project' %}
+                <li class="breadcrumb-item">
+                    <a href="{{ url_for('project_detail', project_id=project_id) }}" class="text-decoration-none">
+                        <i class="fas fa-video me-1"></i>{{ project.name }}
+                    </a>
+                </li>
+                {% endif %}
+                <li class="breadcrumb-item active">
+                    <i class="fas fa-robot me-1"></i>智能素材收集
+                </li>
+            </ol>
+        </nav>
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h4 class="mb-1 fw-bold">
+                    <i class="fas fa-robot me-2 text-primary"></i>
+                    智能素材收集与性能优化
+                </h4>
+                {% if project %}
+                <p class="text-muted mb-0">{{ project.name }} - 智能化素材收集工具</p>
+                {% endif %}
+            </div>
+            <div class="project-info">
+                <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2">
+                    <i class="fas fa-hashtag me-1"></i>项目ID: {{ project_id }}
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container-fluid">
+    <!-- 快速操作工具栏 -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-soft fade-in-up">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap gap-3 align-items-center">
+                        <button class="btn btn-primary" id="quick-analyze-btn">
+                            <i class="fas fa-lightning me-2"></i>开始智能分析
+                        </button>
+                        <button class="btn btn-success" id="auto-collect-btn" disabled>
+                            <i class="fas fa-magic me-2"></i>自动收集
+                        </button>
+                        <button class="btn btn-info" id="performance-test-btn">
+                            <i class="fas fa-speedometer2 me-2"></i>性能测试
+                        </button>
+                        <div class="ms-auto d-flex align-items-center gap-3">
+                            <div class="status-indicator">
+                                <span class="badge bg-success">
+                                    <i class="fas fa-circle me-1" style="font-size: 0.5rem;"></i>系统正常
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 性能优化配置区域 -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-soft fade-in-up" style="animation-delay: 0.1s;">
+                <div class="card-header bg-gradient text-white border-0">
+                    <h5 class="mb-0">
+                        <i class="fas fa-cogs me-2"></i>性能优化配置
+                    </h5>
+                    <small class="opacity-90">选择最适合您的处理方案</small>
+                </div>
+                <div class="card-body p-4">
+                    <!-- 配置选项卡片 -->
+                    <div class="row g-4" id="performance-configs">
+                        <div class="col-lg-4 col-md-6">
+                            <div class="performance-card card h-100 border-0 shadow-sm selected" data-config="balanced">
+                                <div class="card-body text-center p-4">
+                                    <div class="config-badge mb-3">
+                                        <span class="badge bg-primary px-3 py-2">推荐</span>
+                                    </div>
+                                    <div class="config-icon mb-3">
+                                        <i class="fas fa-balance-scale fa-2x text-primary"></i>
+                                    </div>
+                                    <h5 class="card-title fw-bold">Balanced</h5>
+                                    <p class="text-muted mb-3">平衡模式</p>
+
+                                    <div class="config-details mb-3">
+                                        <div class="detail-item">
+                                            <span class="fw-semibold">特效策略:</span> selective
+                                        </div>
+                                        <div class="detail-item">
+                                            <span class="fw-semibold">编码预设:</span> fast
+                                        </div>
+                                        <div class="detail-item">
+                                            <span class="fw-semibold">缓存:</span> 启用
+                                        </div>
+                                    </div>
+
+                                    <div class="performance-indicators">
+                                        <div class="indicator-row">
+                                            <span>速度:</span>
+                                            <div class="rating">
+                                                <i class="fas fa-bolt text-warning"></i>
+                                                <i class="fas fa-bolt text-warning"></i>
+                                                <i class="far fa-bolt text-muted"></i>
+                                            </div>
+                                        </div>
+                                        <div class="indicator-row">
+                                            <span>质量:</span>
+                                            <div class="rating">
+                                                <i class="fas fa-star text-warning"></i>
+                                                <i class="fas fa-star text-warning"></i>
+                                                <i class="fas fa-star text-warning"></i>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-4 col-md-6">
+                            <div class="performance-card card h-100 border-0 shadow-sm" data-config="fast">
+                                <div class="card-body text-center p-4">
+                                    <div class="config-icon mb-3">
+                                        <i class="fas fa-rocket fa-2x text-success"></i>
+                                    </div>
+                                    <h5 class="card-title fw-bold">Fast</h5>
+                                    <p class="text-muted mb-3">快速模式</p>
+
+                                    <div class="config-details mb-3">
+                                        <div class="detail-item">
+                                            <span class="fw-semibold">特效策略:</span> sparse
+                                        </div>
+                                        <div class="detail-item">
+                                            <span class="fw-semibold">编码预设:</span> ultrafast
+                                        </div>
+                                        <div class="detail-item">
+                                            <span class="fw-semibold">缓存:</span> 启用
+                                        </div>
+                                    </div>
+
+                                    <div class="performance-indicators">
+                                        <div class="indicator-row">
+                                            <span>速度:</span>
+                                            <div class="rating">
+                                                <i class="fas fa-bolt text-warning"></i>
+                                                <i class="fas fa-bolt text-warning"></i>
+                                                <i class="fas fa-bolt text-warning"></i>
+                                            </div>
+                                        </div>
+                                        <div class="indicator-row">
+                                            <span>质量:</span>
+                                            <div class="rating">
+                                                <i class="fas fa-star text-warning"></i>
+                                                <i class="fas fa-star text-warning"></i>
+                                                <i class="far fa-star text-muted"></i>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-4 col-md-6">
+                            <div class="performance-card card h-100 border-0 shadow-sm" data-config="quality">
+                                <div class="card-body text-center p-4">
+                                    <div class="config-icon mb-3">
+                                        <i class="fas fa-gem fa-2x text-warning"></i>
+                                    </div>
+                                    <h5 class="card-title fw-bold">Quality</h5>
+                                    <p class="text-muted mb-3">质量模式</p>
+
+                                    <div class="config-details mb-3">
+                                        <div class="detail-item">
+                                            <span class="fw-semibold">特效策略:</span> full
+                                        </div>
+                                        <div class="detail-item">
+                                            <span class="fw-semibold">编码预设:</span> medium
+                                        </div>
+                                        <div class="detail-item">
+                                            <span class="fw-semibold">缓存:</span> 启用
+                                        </div>
+                                    </div>
+
+                                    <div class="performance-indicators">
+                                        <div class="indicator-row">
+                                            <span>速度:</span>
+                                            <div class="rating">
+                                                <i class="fas fa-bolt text-warning"></i>
+                                                <i class="far fa-bolt text-muted"></i>
+                                                <i class="far fa-bolt text-muted"></i>
+                                            </div>
+                                        </div>
+                                        <div class="indicator-row">
+                                            <span>质量:</span>
+                                            <div class="rating">
+                                                <i class="fas fa-star text-warning"></i>
+                                                <i class="fas fa-star text-warning"></i>
+                                                <i class="fas fa-star text-warning"></i>
+                                                <i class="fas fa-star text-warning"></i>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 系统信息和预估时间 -->
+                    <div class="row mt-4">
+                        <div class="col-md-6">
+                            <div class="info-card p-4 rounded-3 bg-light h-100">
+                                <h6 class="fw-bold mb-3">
+                                    <i class="fas fa-server me-2 text-primary"></i>系统信息
+                                </h6>
+                                <div class="info-grid">
+                                    <div class="info-item">
+                                        <span class="label">CPU核心:</span>
+                                        <span class="value" id="cpu-cores">24</span>
+                                    </div>
+                                    <div class="info-item">
+                                        <span class="label">GPU支持:</span>
+                                        <span class="value text-success" id="gpu-support">
+                                            <i class="fas fa-check me-1"></i>支持
+                                        </span>
+                                    </div>
+                                    <div class="info-item">
+                                        <span class="label">内存:</span>
+                                        <span class="value" id="memory-info">31 GB</span>
+                                    </div>
+                                    <div class="info-item">
+                                        <span class="label">推荐配置:</span>
+                                        <span class="value text-primary fw-bold" id="recommended-config">balanced</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="info-card p-4 rounded-3 bg-light h-100">
+                                <h6 class="fw-bold mb-3">
+                                    <i class="fas fa-clock me-2 text-info"></i>预估处理时间
+                                </h6>
+                                <div class="time-estimate">
+                                    <div class="estimate-item">
+                                        <div class="estimate-label">预计耗时:</div>
+                                        <div class="estimate-value text-primary fw-bold" id="estimated-time">2.2 分钟
+                                        </div>
+                                    </div>
+                                    <div class="estimate-item">
+                                        <div class="estimate-label">图片处理:</div>
+                                        <div class="estimate-value" id="image-time">40 秒</div>
+                                    </div>
+                                    <div class="estimate-item">
+                                        <div class="estimate-label">视频合成:</div>
+                                        <div class="estimate-value" id="video-time">30 秒</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 智能素材收集区域 -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-soft">
+                <div class="card-header bg-success text-white border-0">
+                    <h5 class="mb-0">
+                        <i class="fas fa-robot me-2"></i>智能素材收集
+                    </h5>
+                    <small class="opacity-90">AI驱动的素材收集与分析系统</small>
+                </div>
+                <div class="card-body p-4">
+                    <!-- 收集流程步骤 -->
+                    <div class="collection-steps mb-4">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="step-card active">
+                                    <div class="step-number">1</div>
+                                    <div class="step-content">
+                                        <h6 class="step-title">脚本智能分析</h6>
+                                        <p class="step-desc">使用LLM分析您的脚本内容，自动生成素材需求计划</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="step-card">
+                                    <div class="step-number">2</div>
+                                    <div class="step-content">
+                                        <h6 class="step-title">智能素材收集</h6>
+                                        <p class="step-desc">基于分析结果自动搜索和收集相关素材</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="step-card">
+                                    <div class="step-number">3</div>
+                                    <div class="step-content">
+                                        <h6 class="step-title">素材审核与下载</h6>
+                                        <p class="step-desc">查看收集的素材，选择符合要求的进行下载</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 分析配置 -->
+                    <div class="analysis-config mb-4">
+                        <h6 class="fw-bold mb-3">
+                            <i class="fas fa-brain me-2 text-primary"></i>分析配置
+                        </h6>
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">内容领域</label>
+                                <select class="form-select" id="content-domain">
+                                    <option value="book_review">书评类</option>
+                                    <option value="tech">科技类</option>
+                                    <option value="gaming">游戏类</option>
+                                    <option value="history" selected>历史类</option>
+                                    <option value="education">教育类</option>
+                                    <option value="general">通用类</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">LLM提供商</label>
+                                <select class="form-select" id="llm-provider">
+                                    <option value="openai">OpenAI GPT</option>
+                                    <option value="anthropic">Anthropic Claude</option>
+                                    <option value="gemini">Google Gemini</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">操作</label><br>
+                                <button class="btn btn-primary" id="analyze-script-btn">
+                                    <i class="fas fa-brain me-2"></i>开始智能分析
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 分析进度 -->
+                    <div id="analysis-progress" class="progress-section" style="display: none;">
+                        <div class="progress-card p-4 rounded-3 border border-primary bg-primary bg-opacity-10">
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="spinner-border spinner-border-sm text-primary me-3" role="status"></div>
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-1 fw-bold text-primary" id="analysis-status">正在分析脚本内容...</h6>
+                                    <div class="progress mt-2">
+                                        <div class="progress-bar bg-primary" id="analysis-progress-bar"
+                                             style="width: 0%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 分析结果 -->
+                    <div id="analysis-results" class="results-section" style="display: none;">
+                        <h6 class="fw-bold mb-3">
+                            <i class="fas fa-check-circle text-success me-2"></i>分析结果：
+                        </h6>
+                        <div id="requirements-list" class="requirements-container">
+                            <!-- 需求列表将在这里显示 -->
+                        </div>
+                    </div>
+
+                    <!-- 收集控制 -->
+                    <div class="collection-controls mt-4" id="collection-section" style="display: none;">
+                        <div class="d-flex gap-3 mb-3 flex-wrap">
+                            <button class="btn btn-success" id="start-collection-btn">
+                                <i class="fas fa-cloud-download me-2"></i>开始智能收集
+                            </button>
+                            <button class="btn btn-warning" id="recollect-btn" style="display: none;">
+                                <i class="fas fa-redo me-2"></i>重新收集
+                            </button>
+                            <button class="btn btn-outline-secondary" id="configure-sources-btn">
+                                <i class="fas fa-cog me-2"></i>配置数据源
+                            </button>
+                        </div>
+
+                        <!-- 收集进度 -->
+                        <div id="collection-progress" class="progress-section" style="display: none;">
+                            <div class="progress-card p-4 rounded-3 border border-success bg-success bg-opacity-10">
+                                <div class="d-flex align-items-center mb-3">
+                                    <div class="spinner-border spinner-border-sm text-success me-3" role="status"></div>
+                                    <div class="flex-grow-1">
+                                        <h6 class="mb-1 fw-bold text-success" id="collection-status">
+                                            正在收集素材...</h6>
+                                        <div class="progress mt-2">
+                                            <div class="progress-bar bg-success" id="collection-progress-bar"
+                                                 style="width: 0%"></div>
+                                        </div>
+                                        <small class="text-success mt-1" id="collection-details">准备中...</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- 在这里添加新的HTML代码 -->
+                        <!-- 收集结果显示 -->
+                        <div id="collection-results" class="mt-4" style="display: none;">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold mb-0">
+                                    <i class="fas fa-check-circle text-success me-2"></i>收集结果审核
+                                </h6>
+                                <div class="btn-group btn-group-sm">
+                                    <button type="button" class="btn btn-outline-success" id="select-all-btn">
+                                        <i class="fas fa-check-all me-1"></i>全选高分
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary" id="clear-selection-btn">
+                                        <i class="fas fa-times me-1"></i>清空选择
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <span class="badge bg-info" id="selection-count">已选择: 0</span>
+                            </div>
+
+                            <!-- 素材审核区域 -->
+                            <div id="materials-review">
+                                <!-- 收集的素材将在这里显示 -->
+                            </div>
+
+                            <!-- 下载按钮和进度 -->
+                            <div class="mt-3">
+                                <button type="button" class="btn btn-primary" id="download-selected-btn">
+                                    <i class="fas fa-download me-1"></i>下载选中素材
+                                </button>
+                            </div>
+
+                            <!-- 下载进度显示 -->
+                            <div id="download-progress" class="progress-section mt-3" style="display: none;">
+                                <div class="progress-card p-4 rounded-3 border border-info bg-info bg-opacity-10">
+                                    <div class="d-flex align-items-center mb-3">
+                                        <div class="spinner-border spinner-border-sm text-info me-3"
+                                             role="status"></div>
+                                        <div class="flex-grow-1">
+                                            <h6 class="mb-1 fw-bold text-info" id="download-status">正在下载素材...</h6>
+                                            <div class="progress mt-2">
+                                                <div class="progress-bar bg-info" id="download-progress-bar"
+                                                     style="width: 0%"></div>
+                                            </div>
+                                            <small class="text-info mt-1" id="download-details">准备中...</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast 通知容器 -->
+<div class="toast-container position-fixed top-0 end-0 p-3">
+    <div id="notification-toast" class="toast" role="alert">
+        <div class="toast-header">
+            <i class="bi bi-info-circle me-2"></i>
+            <strong class="me-auto">系统通知</strong>
+            <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+        </div>
+        <div class="toast-body" id="toast-message">
+            <!-- 消息内容 -->
+        </div>
+    </div>
+</div>
+
+<!-- WebSocket和JavaScript -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+
+<script>
+    // 全局变量
+    let socket = null;
+    let projectId = '{{ project_id }}';
+    let selectedPerformanceConfig = 'balanced';
+    let analysisResults = [];
+    let collectionResults = {};
+    let selectedMaterials = {};
+
+    // 旧的初始化代码已移至新的DOMContentLoaded事件中
+
+    function initializeSocket() {
+        socket = io();
+
+        // 监听分析进度
+        socket.on('analysis_progress', function(data) {
+            console.log('分析进度:', data);
+            updateAnalysisProgress(data.status);
+        });
+
+        socket.on('analysis_complete', function(data) {
+            console.log('分析完成:', data);
+            showAnalysisResults(data.requirements);
+        });
+
+        socket.on('analysis_error', function(data) {
+            console.error('分析失败:', data);
+            hideAnalysisProgress();
+            showToast('分析失败: ' + data.error, 'error');
+        });
+
+        // 监听收集进度
+        socket.on('collection_progress', function(data) {
+            console.log('收集进度:', data);
+            updateCollectionProgress(data.status);
+        });
+
+        socket.on('collection_complete', function(data) {
+            console.log('收集完成:', data);
+            // 设置进度条为100%
+            const progressBar = document.getElementById('collection-progress-bar');
+            const statusText = document.getElementById('collection-status');
+            const detailsText = document.getElementById('collection-details');
+            if (progressBar) progressBar.style.width = '100%';
+            if (statusText) statusText.textContent = '收集完成';
+            if (detailsText) detailsText.textContent = '进度: 100%';
+            
+            // 短暂延迟后隐藏进度条并显示结果
+            setTimeout(() => {
+                showCollectionResults(data.results);
+            }, 500);
+        });
+
+        socket.on('collection_error', function(data) {
+            console.error('收集失败:', data);
+            hideCollectionProgress();
+            showToast('收集失败: ' + data.error, 'error');
+        });
+
+        // 监听单个需求重新搜索的结果
+        socket.on('single_requirement_complete', function(data) {
+            console.log('🎉 单个需求搜索完成:', data);
+            console.log('收到的素材数据结构:', Object.keys(data.materials || {}));
+            const reqId = data.requirement_id;
+            
+            // 隐藏进度指示器
+            hideSingleRequirementProgress(reqId);
+            
+            // 更新该需求的素材显示
+            if (data.materials) {
+                // 确保collectionResults存在
+                if (!collectionResults) {
+                    collectionResults = {};
+                }
+                
+                // 如果该需求的结果不存在，创建它
+                if (!collectionResults[reqId]) {
+                    // 从analysisResults中找到对应的需求
+                    const reqIndex = parseInt(reqId.replace('requirement_', ''));
+                    const requirement = analysisResults && analysisResults[reqIndex] ? analysisResults[reqIndex] : {};
+                    
+                    collectionResults[reqId] = {
+                        requirement: requirement,
+                        materials: {}
+                    };
+                }
+                
+                // 更新收集结果中的该需求数据
+                collectionResults[reqId].materials = data.materials;
+                
+                // 检查是否需要重新创建整个需求区域
+                const existingSection = document.querySelector(`#requirement-${reqId}`);
+                if (!existingSection) {
+                    // 如果需求区域不存在，重新显示整个收集结果
+                    showCollectionResults(collectionResults);
+                } else {
+                    // 如果需求区域存在，只更新该需求的素材显示
+                    updateSingleRequirementDisplay(reqId, data.materials);
+                }
+                
+                const materialCount = Object.values(data.materials).reduce((sum, list) => sum + list.length, 0);
+                showToast(`"${data.concept_name || '需求'}"重新搜索完成，找到 ${materialCount} 个素材`, 'success');
+            } else {
+                showToast(`"${data.concept_name || '需求'}"重新搜索完成，但未找到新素材`, 'warning');
+            }
+        });
+
+        socket.on('single_requirement_error', function(data) {
+            console.error('单个需求搜索失败:', data);
+            const reqId = data.requirement_id;
+            hideSingleRequirementProgress(reqId);
+            showToast(`"${data.concept_name || '需求'}"重新搜索失败: ${data.error}`, 'error');
+        });
+
+        // 监听下载进度
+        socket.on('download_progress', function(data) {
+            console.log('下载进度:', data);
+            updateDownloadProgress(data.status);
+        });
+
+        socket.on('download_complete', function(data) {
+            console.log('下载完成:', data);
+            showDownloadComplete(data);
+        });
+
+        socket.on('download_error', function(data) {
+            console.error('下载失败:', data);
+            hideDownloadProgress();
+            showToast('下载失败: ' + data.error, 'error');
+        });
+    }
+
+    function loadPerformanceConfigs() {
+        fetch('/api/performance/configs')
+            .then(response => response.json())
+            .then(data => {
+                console.log('性能配置加载成功:', data);
+                displayPerformanceConfigs(data.configs, data.current_system);
+            })
+            .catch(error => {
+                console.error('加载性能配置失败:', error);
+                showToast('加载性能配置失败', 'error');
+            });
+    }
+
+    function displayPerformanceConfigs(configs, systemInfo) {
+const container = document.getElementById('performance-configs');
+container.innerHTML = '';
+
+Object.entries(configs).forEach(([key, config]) => {
+    const isRecommended = key === systemInfo.recommended_config;
+
+    const card = document.createElement('div');
+    card.className = 'col-md-4 mb-3';
+    card.innerHTML = `
+        <div class="performance-card card h-100 ${isRecommended ? 'selected' : ''}"
+             data-config="${key}">
+            <div class="card-body text-center">
+                <h6 class="card-title">
+                    ${key.charAt(0).toUpperCase() + key.slice(1)}
+                    ${isRecommended ? '<span class="badge bg-success ms-2">推荐</span>' : ''}
+                </h6>
+                <div class="text-muted small mb-3">
+                    特效策略: ${config.effect_strategy}<br>
+                    编码预设: ${config.preset}<br>
+                    缓存: ${config.enable_effect_cache ? '启用' : '禁用'}
+                </div>
+                <div class="performance-indicators">
+                    <div class="d-flex justify-content-between">
+                        <span>速度:</span>
+                        <span>${getSpeedRating(key)}</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>质量:</span>
+                        <span>${getQualityRating(key)}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    container.appendChild(card);
+
+    // 添加点击事件
+    card.querySelector('.performance-card').addEventListener('click', function() {
+        document.querySelectorAll('.performance-card').forEach(c => c.classList.remove('selected'));
+        this.classList.add('selected');
+        selectedPerformanceConfig = key;
+        updateTimeEstimate();
+        showToast(`已选择 ${key} 配置`, 'info');
+    });
+});
+
+// 显示系统信息
+document.getElementById('cpu-cores').textContent = systemInfo.cpu_cores;
+document.getElementById('gpu-support').textContent = systemInfo.has_gpu ? '✅ 支持' : '❌ 不支持';
+document.getElementById('memory-info').textContent = systemInfo.memory_gb + ' GB';
+document.getElementById('recommended-config').textContent = systemInfo.recommended_config;
+
+// 修复：直接使用 systemInfo.recommended_config 而不是 isRecommended
+if (systemInfo.recommended_config) {
+    selectedPerformanceConfig = systemInfo.recommended_config;
+    updateTimeEstimate();
+}
+}
+
+    function getSpeedRating(config) {
+        const ratings = { fast: '⚡⚡⚡', balanced: '⚡⚡', quality: '⚡' };
+        return ratings[config] || '⚡⚡';
+    }
+
+    function getQualityRating(config) {
+        const ratings = { fast: '⭐⭐', balanced: '⭐⭐⭐', quality: '⭐⭐⭐⭐' };
+        return ratings[config] || '⭐⭐⭐';
+    }
+
+    function updateTimeEstimate() {
+        // 这里应该根据当前项目的图片数量和音频时长来估算
+        const estimateData = {
+            image_count: 10, // 示例数据，实际应该从项目获取
+            audio_duration: 180, // 示例数据
+            performance_config: selectedPerformanceConfig
+        };
+
+        fetch('/api/performance/estimate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(estimateData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('estimated-time').textContent = data.estimated_minutes + ' 分钟';
+            document.getElementById('image-time').textContent = Math.round(data.breakdown.image_processing) + ' 秒';
+            document.getElementById('video-time').textContent = Math.round(data.breakdown.video_composition) + ' 秒';
+        })
+        .catch(error => console.error('更新时间估算失败:', error));
+    }
+
+    function bindEvents() {
+    // 开始分析按钮（配置区域中的按钮）
+    const analyzeBtn = document.getElementById('analyze-script-btn');
+    if (analyzeBtn) {
+        analyzeBtn.addEventListener('click', async function() {
+            try {
+                // 检查是否是重新分析
+                const isReanalysis = analysisResults && analysisResults.length > 0;
+                
+                if (isReanalysis) {
+                    // 重新分析需要确认
+                    if (!confirm('重新分析将清除当前的分析结果和未下载的素材，确定要继续吗？')) {
+                        return;
+                    }
+                } else {
+                    // 首次分析需要检查是否有文案内容
+                    const hasContent = await checkProjectContent();
+                    
+                    if (!hasContent) {
+                        // 显示AI文案生成对话框
+                        const aiModal = new bootstrap.Modal(document.getElementById('aiContentModal'));
+                        aiModal.show();
+                        return;
+                    }
+                }
+                
+                // 开始分析（传入是否是重新分析的标志）
+                startAnalysis(isReanalysis);
+                
+            } catch (error) {
+                console.error('启动分析失败:', error);
+                showToast('启动分析失败，请重试', 'error');
+            }
+        });
+    }
+
+    // 注意：快速分析按钮现在使用新的流程，在initializeEventListeners中处理
+
+    // 自动收集按钮
+    const autoCollectBtn = document.getElementById('auto-collect-btn');
+    if (autoCollectBtn) {
+        autoCollectBtn.addEventListener('click', function() {
+            if (analysisResults.length > 0) {
+                startMaterialCollection();
+            } else {
+                showToast('请先完成脚本分析', 'warning');
+            }
+        });
+    }
+
+    // 开始收集按钮
+    const startCollectionBtn = document.getElementById('start-collection-btn');
+    if (startCollectionBtn) {
+        startCollectionBtn.addEventListener('click', function() {
+            startCollection(); // 使用新的收集函数
+        });
+    }
+
+    // 重新收集按钮
+    const recollectBtn = document.getElementById('recollect-btn');
+    if (recollectBtn) {
+        recollectBtn.addEventListener('click', function() {
+            if (confirm('重新收集将清除当前的素材缓存但保留分析结果，确定要继续吗？')) {
+                startRecollection(); // 使用新的重新收集函数
+            }
+        });
+    }
+
+    // 审核相关按钮 - 添加null检查
+    const selectAllBtn = document.getElementById('select-all-btn');
+    if (selectAllBtn) {
+        selectAllBtn.addEventListener('click', selectAllHighScoreMaterials);
+    }
+
+    const clearSelectionBtn = document.getElementById('clear-selection-btn');
+    if (clearSelectionBtn) {
+        clearSelectionBtn.addEventListener('click', clearMaterialSelection);
+    }
+
+    const downloadSelectedBtn = document.getElementById('download-selected-btn');
+    if (downloadSelectedBtn) {
+        downloadSelectedBtn.addEventListener('click', downloadSelectedMaterials);
+    }
+}
+
+    // startScriptAnalysis函数已删除，现在统一使用startAnalysis
+
+    function updateAnalysisProgress(status) {
+        const progressBar = document.getElementById('analysis-progress-bar');
+        const statusText = document.getElementById('analysis-status');
+
+        progressBar.style.width = status.progress + '%';
+        statusText.textContent = status.message;
+    }
+
+    function showAnalysisResults(requirements) {
+    analysisResults = requirements;
+
+    const container = document.getElementById('requirements-list');
+    if (!container) {
+        console.error('分析结果容器不存在');
+        return;
+    }
+
+    container.innerHTML = '';
+
+    requirements.forEach((req, index) => {
+        const reqCard = document.createElement('div');
+        reqCard.className = 'requirement-card p-3 border rounded';
+        // 生成优先级星级
+        const priority = req.priority || 3;
+        const starsHtml = Array.from({length: 5}, (_, i) => 
+            `<i class="fas fa-star" style="opacity: ${i < priority ? '1' : '0.3'}; color: ${i < priority ? '#fbbf24' : '#9ca3af'};"></i>`
+        ).join('');
+        
+        reqCard.innerHTML = `
+            <div class="priority-stars">
+                ${starsHtml}
+            </div>
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="flex-grow-1" style="padding-right: 3rem;">
+                    <h6 class="mb-2">需求 ${index + 1}</h6>
+                    <p class="mb-1"><strong>主概念:</strong> ${req.primary_concept || '未定义'}</p>
+                    <p class="mb-1"><strong>中文关键词:</strong> ${req.keywords ? req.keywords.join(', ') : '未定义'}</p>
+                    <p class="mb-1"><strong>英文概念:</strong> ${req.english_concepts ? req.english_concepts.join(', ') : '未定义'}</p>
+                    <p class="mb-1"><strong>素材类型:</strong> ${req.material_type}</p>
+                    <p class="mb-1"><strong>优先级:</strong> ${req.priority}/5</p>
+                    ${req.specific_requirements && req.specific_requirements.length > 0 ?
+                        `<p class="mb-1"><strong>特殊要求:</strong> ${Array.isArray(req.specific_requirements) ? req.specific_requirements.join(', ') : req.specific_requirements}</p>` : ''}
+                </div>
+            </div>
+        `;
+        container.appendChild(reqCard);
+    });
+
+    safeSetDisplay('analysis-results', 'block');
+    safeSetDisplay('collection-section', 'block');
+    safeSetProperty('auto-collect-btn', 'disabled', false);
+
+    showToast(`分析完成！生成了 ${requirements.length} 个素材需求`, 'success');
+}
+
+    function hideAnalysisProgress() {
+    safeSetDisplay('analysis-progress', 'none');
+    safeSetProperty('analyze-script-btn', 'disabled', false);
+    safeSetProperty('quick-analyze-btn', 'disabled', false);
+}
+
+    function startMaterialCollection() {
+        console.log('开始素材收集');
+
+        document.getElementById('collection-progress').style.display = 'block';
+        document.getElementById('start-collection-btn').disabled = true;
+        document.getElementById('auto-collect-btn').disabled = true;
+
+        fetch('/api/materials/intelligent_collect', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                project_id: projectId,
+                requirements: analysisResults
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                console.log('收集任务已启动:', data.task_id);
+                showToast('素材收集已启动，请等待...', 'info');
+            } else {
+                console.error('启动收集失败:', data.error);
+                showToast('启动收集失败: ' + data.error, 'error');
+                hideCollectionProgress();
+            }
+        })
+        .catch(error => {
+            console.error('收集请求失败:', error);
+            showToast('收集请求失败', 'error');
+            hideCollectionProgress();
+        });
+    }
+
+    function updateCollectionProgress(status) {
+        const progressBar = document.getElementById('collection-progress-bar');
+        const statusText = document.getElementById('collection-status');
+        const detailsText = document.getElementById('collection-details');
+
+        progressBar.style.width = status.progress + '%';
+        statusText.textContent = status.message;
+        detailsText.textContent = `进度: ${status.progress}%`;
+    }
+
+    function showCollectionResults(results) {
+        hideCollectionProgress();
+        collectionResults = results;
+        
+        // 确保素材展示区域可见
+        safeSetDisplay('materials-review', 'block');
+        safeSetDisplay('materials-section', 'block');
+
+        const container = document.getElementById('materials-review');
+        container.innerHTML = '';
+
+        let totalMaterials = 0;
+
+        Object.entries(results).forEach(([reqId, reqData]) => {
+            const materialCount = Object.values(reqData.materials).reduce((sum, list) => sum + list.length, 0);
+            totalMaterials += materialCount;
+
+            const reqSection = document.createElement('div');
+            reqSection.className = 'requirement-section mb-4 border rounded-3';
+            reqSection.innerHTML = `
+                <div class="requirement-header p-3 bg-light border-bottom">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="mb-1 fw-bold">${reqData.requirement.primary_concept || '需求概念'}</h6>
+                            <p class="mb-1 text-muted small">${reqData.requirement.content_segment.substring(0, 80)}...</p>
+                            <p class="mb-0 text-info small"><strong>关键词:</strong> ${reqData.requirement.keywords ? reqData.requirement.keywords.join(', ') : '未定义'}</p>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-info">共 ${materialCount} 个素材</span>
+                            <button class="btn btn-sm btn-warning" onclick="researchSingleRequirement('${reqId}')" 
+                                    title="为这个需求补充搜索更多素材">
+                                <i class="fas fa-plus me-1"></i>补充搜索
+                            </button>
+                            <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" 
+                                    data-bs-target="#requirement-${reqId}" aria-expanded="true">
+                                <i class="fas fa-chevron-down"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="collapse show" id="requirement-${reqId}">
+                    <div class="requirement-body p-3">
+                        <!-- 素材分类展示区域 -->
+                        <div class="material-categories">
+                            <div class="category-tabs mb-3">
+                                <div class="btn-group" role="group">
+                                    <input type="radio" class="btn-check" name="category-${reqId}" id="images-${reqId}" autocomplete="off" checked>
+                                    <label class="btn btn-outline-primary" for="images-${reqId}">
+                                        <i class="fas fa-image me-1"></i>图片 <span class="badge bg-primary ms-1" id="images-count-${reqId}">0</span>
+                                    </label>
+                                    
+                                    <input type="radio" class="btn-check" name="category-${reqId}" id="videos-${reqId}" autocomplete="off">
+                                    <label class="btn btn-outline-primary" for="videos-${reqId}">
+                                        <i class="fas fa-video me-1"></i>视频 <span class="badge bg-primary ms-1" id="videos-count-${reqId}">0</span>
+                                    </label>
+                                    
+                                    <input type="radio" class="btn-check" name="category-${reqId}" id="audios-${reqId}" autocomplete="off">
+                                    <label class="btn btn-outline-primary" for="audios-${reqId}">
+                                        <i class="fas fa-music me-1"></i>音频 <span class="badge bg-primary ms-1" id="audios-count-${reqId}">0</span>
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <!-- 图片素材区域 -->
+                            <div class="material-category-content" id="images-content-${reqId}">
+                                <div class="materials-grid" id="images-grid-${reqId}">
+                                    <!-- 图片素材将在这里显示 -->
+                                </div>
+                            </div>
+                            
+                            <!-- 视频素材区域 -->
+                            <div class="material-category-content" id="videos-content-${reqId}" style="display: none;">
+                                <div class="materials-grid" id="videos-grid-${reqId}">
+                                    <!-- 视频素材将在这里显示 -->
+                                </div>
+                                <div class="alert alert-info mt-3">
+                                    <i class="fas fa-info-circle me-2"></i>
+                                    视频素材功能正在开发中，敬请期待！
+                                </div>
+                            </div>
+                            
+                            <!-- 音频素材区域 -->
+                            <div class="material-category-content" id="audios-content-${reqId}" style="display: none;">
+                                <div class="materials-grid" id="audios-grid-${reqId}">
+                                    <!-- 音频素材将在这里显示 -->
+                                </div>
+                                <div class="alert alert-info mt-3">
+                                    <i class="fas fa-info-circle me-2"></i>
+                                    音频素材功能正在开发中，敬请期待！
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 操作按钮区域 -->
+                        <div class="requirement-actions mt-4 pt-3 border-top">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <h6 class="mb-2">手动上传素材</h6>
+                                    <div class="btn-group-vertical w-100">
+                                        <button class="btn btn-outline-success btn-sm" onclick="uploadMaterial('${reqId}', 'image')">
+                                            <i class="fas fa-upload me-2"></i>上传图片
+                                        </button>
+                                        <button class="btn btn-outline-success btn-sm" onclick="uploadMaterial('${reqId}', 'video')" disabled>
+                                            <i class="fas fa-upload me-2"></i>上传视频 <small>(敬请期待)</small>
+                                        </button>
+                                        <button class="btn btn-outline-success btn-sm" onclick="uploadMaterial('${reqId}', 'audio')" disabled>
+                                            <i class="fas fa-upload me-2"></i>上传音频 <small>(敬请期待)</small>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <h6 class="mb-2">AI生成素材</h6>
+                                    <div class="btn-group-vertical w-100">
+                                        <button class="btn btn-outline-primary btn-sm" onclick="generateAIMaterial('${reqId}', 'image')">
+                                            <i class="fas fa-magic me-2"></i>文生图
+                                        </button>
+                                        <button class="btn btn-outline-primary btn-sm" onclick="generateAIMaterial('${reqId}', 'video')" disabled>
+                                            <i class="fas fa-magic me-2"></i>文生视频 <small>(敬请期待)</small>
+                                        </button>
+                                        <button class="btn btn-outline-primary btn-sm" onclick="generateAIMaterial('${reqId}', 'music')" disabled>
+                                            <i class="fas fa-magic me-2"></i>文生音乐 <small>(敬请期待)</small>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(reqSection);
+            
+            // 绑定分类切换事件
+            bindCategoryTabs(reqId);
+        });
+
+        const collectionResultsEl = document.getElementById('collection-results');
+        const materialsReview = document.getElementById('materials-review');
+        const recollectBtn = document.getElementById('recollect-btn');
+        
+        if (collectionResultsEl) collectionResultsEl.style.display = 'block';
+        if (materialsReview) materialsReview.style.display = 'block';
+        if (recollectBtn) recollectBtn.style.display = 'inline-block';
+
+        showToast(`收集完成！共找到 ${totalMaterials} 个素材`, 'success');
+
+        // 检查下载状态并渲染素材
+        checkAndRenderMaterials(results);
+        updateSelectionCount();
+        
+        // 显示收集结果区域（已在上面处理）
+    }
+
+    async function checkAndRenderMaterials(results) {
+        console.log('开始检查素材下载状态...');
+
+        // 收集所有素材信息用于批量检查
+        const allMaterials = [];
+        Object.entries(results).forEach(([reqId, reqData]) => {
+            Object.entries(reqData.materials).forEach(([source, materialList]) => {
+                materialList.forEach(material => {
+                    allMaterials.push({
+                        ...material,
+                        reqId: reqId,
+                        source: source
+                    });
+                });
+            });
+        });
+
+        try {
+            // 批量检查下载状态
+            const response = await fetch('/api/materials/check_downloaded', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ materials: allMaterials })
+            });
+
+            const downloadStatusData = await response.json();
+            const downloadStatusMap = {};
+
+            if (downloadStatusData.success && downloadStatusData.status) {
+                downloadStatusData.status.forEach(status => {
+                    downloadStatusMap[status.id] = status;
+                });
+            }
+
+            // 按类型渲染素材
+            Object.entries(results).forEach(([reqId, reqData]) => {
+                renderMaterialsByCategory(reqId, reqData.materials, downloadStatusMap);
+            });
+
+            console.log('素材渲染完成，包含下载状态');
+
+        } catch (error) {
+            console.error('检查下载状态失败:', error);
+            // 如果检查失败，仍然渲染素材，但不显示下载状态
+            Object.entries(results).forEach(([reqId, reqData]) => {
+                renderMaterialsByCategory(reqId, reqData.materials, {});
+            });
+            console.log('素材渲染完成，但无下载状态');
+        }
+    }
+
+    function renderMaterialsWithStatus(reqId, materials, downloadStatusMap) {
+        let html = '';
+
+        Object.entries(materials).forEach(([source, materialList]) => {
+            materialList.forEach(material => {
+                const scoreColor = getScoreColor(material.quality_score, 0.75);
+
+                const downloadStatus = downloadStatusMap[material.id];
+                const isDownloaded = downloadStatus && downloadStatus.downloaded;
+                const downloadedClass = isDownloaded ? 'downloaded' : '';
+                const downloadedBadge = isDownloaded ?
+                    `<span class="badge bg-success downloaded-badge position-absolute top-0 end-0" style="transform: translate(10px, -10px); z-index: 10;">
+                        <i class="bi bi-check-circle"></i> 已下载
+                    </span>` : '';
+
+                html += `
+                        <div class="material-item ${downloadedClass}" data-req-id="${reqId}" data-material-id="${material.id}">
+                            ${downloadedBadge}
+                            <div class="material-media-container">
+                                <img src="${material.thumbnail_url}" 
+                                     onerror="this.src='data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzIwIiBoZWlnaHQ9IjE1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZGRkIi8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGZvbnQtZmFtaWx5PSJBcmlhbCIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzk5OSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZHk9Ii4zZW0iPuaXoOazleWKoOi9veWbvueJhzwvdGV4dD48L3N2Zz4='">
+                            </div>
+                            <div class="material-details">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <h6 class="material-title">${material.title}</h6>
+                                    <div class="form-check">
+                                        <input class="form-check-input material-checkbox" type="checkbox"
+                                               data-req-id="${reqId}" data-material-id="${material.id}"
+                                               ${isDownloaded ? 'disabled title="该素材已下载"' : ''}>
+                                    </div>
+                                </div>
+                                <div class="material-source">来源: ${source}</div>
+                                <div class="material-actions">
+                                    <span class="badge score-badge ${scoreColor}">
+                                        质量: ${formatScore(material.quality_score, 0.75)}%
+                                    </span>
+                                    <span class="badge score-badge bg-info">
+                                        相关: ${formatScore(material.relevance_score, 0.8)}%
+                                    </span>
+                                    ${isDownloaded ? '<span class="badge bg-secondary">本地已有</span>' : ''}
+                                </div>
+                                <div class="material-tags">
+                                    ${material.tags.slice(0, 3).map(tag =>
+                                        `<span class="badge bg-light text-dark me-1">${tag}</span>`
+                                    ).join('')}
+                                </div>
+                                ${isDownloaded ? `<div class="text-success mt-2"><small><i class="bi bi-check-circle"></i> 已下载: ${downloadStatus.local_path.split('/').pop()}</small></div>` : ''}
+                            </div>
+                        </div>
+                `;
+            });
+        });
+
+        return html;
+    }
+
+    function renderMaterials(reqId, materials) {
+        let html = '';
+
+        Object.entries(materials).forEach(([source, materialList]) => {
+            materialList.forEach(material => {
+                const scoreColor = material.quality_score > 0.7 ? 'bg-success' :
+                                 material.quality_score > 0.5 ? 'bg-warning' : 'bg-danger';
+
+                html += `
+                        <div class="material-item" data-req-id="${reqId}" data-material-id="${material.id}">
+                            <div class="material-media-container">
+                                <img src="${material.thumbnail_url}" 
+                                     onerror="this.src='data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzIwIiBoZWlnaHQ9IjE1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZGRkIi8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGZvbnQtZmFtaWx5PSJBcmlhbCIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzk5OSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZHk9Ii4zZW0iPuaXoOazleWKoOi9veWbvueJhzwvdGV4dD48L3N2Zz4='">
+                            </div>
+                            <div class="material-details">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <h6 class="material-title">${material.title}</h6>
+                                    <div class="form-check">
+                                        <input class="form-check-input material-checkbox" type="checkbox"
+                                               data-req-id="${reqId}" data-material-id="${material.id}">
+                                    </div>
+                                </div>
+                                <div class="material-source">来源: ${source}</div>
+                                <div class="material-actions">
+                                    <span class="badge score-badge ${scoreColor}">
+                                        质量: ${formatScore(material.quality_score, 0.75)}%
+                                    </span>
+                                    <span class="badge score-badge bg-info">
+                                        相关: ${formatScore(material.relevance_score, 0.8)}%
+                                    </span>
+                                </div>
+                                <div class="material-tags">
+                                    ${material.tags.slice(0, 3).map(tag =>
+                                        `<span class="badge bg-light text-dark me-1">${tag}</span>`
+                                    ).join('')}
+                                </div>
+                            </div>
+                        </div>
+                `;
+            });
+        });
+
+        return html;
+    }
+
+    // ================== 素材分类渲染功能 ==================
+    
+    // 按类型分类素材
+    function categorizeMaterials(materials) {
+        const categorized = {
+            images: [],
+            videos: [],
+            audios: []
+        };
+        
+        Object.entries(materials).forEach(([source, materialList]) => {
+            materialList.forEach(material => {
+                // 根据文件类型或扩展名分类
+                const fileType = material.file_type || material.type || 'image';
+                if (fileType.includes('video') || material.thumbnail_url.includes('.mp4')) {
+                    categorized.videos.push({...material, source});
+                } else if (fileType.includes('audio') || material.thumbnail_url.includes('.mp3')) {
+                    categorized.audios.push({...material, source});
+                } else {
+                    categorized.images.push({...material, source});
+                }
+            });
+        });
+        
+        return categorized;
+    }
+    
+    // 渲染分类后的素材
+    function renderMaterialsByCategory(reqId, materials, downloadStatusMap) {
+        const categorized = categorizeMaterials(materials);
+        
+        // 更新数量显示
+        document.getElementById(`images-count-${reqId}`).textContent = categorized.images.length;
+        document.getElementById(`videos-count-${reqId}`).textContent = categorized.videos.length;
+        document.getElementById(`audios-count-${reqId}`).textContent = categorized.audios.length;
+        
+        // 渲染图片素材
+        const imagesGrid = document.getElementById(`images-grid-${reqId}`);
+        if (imagesGrid) {
+            imagesGrid.innerHTML = renderCategoryMaterials(reqId, categorized.images, downloadStatusMap, 'image');
+        }
+        
+        // 渲染视频素材（暂时为空）
+        const videosGrid = document.getElementById(`videos-grid-${reqId}`);
+        if (videosGrid) {
+            videosGrid.innerHTML = renderCategoryMaterials(reqId, categorized.videos, downloadStatusMap, 'video');
+        }
+        
+        // 渲染音频素材（暂时为空）
+        const audiosGrid = document.getElementById(`audios-grid-${reqId}`);
+        if (audiosGrid) {
+            audiosGrid.innerHTML = renderCategoryMaterials(reqId, categorized.audios, downloadStatusMap, 'audio');
+        }
+    }
+    
+    // 渲染特定类型的素材
+    function renderCategoryMaterials(reqId, materialList, downloadStatusMap, categoryType) {
+        if (materialList.length === 0) {
+            return `
+                <div class="text-center py-4">
+                    <i class="fas fa-${categoryType === 'image' ? 'image' : categoryType === 'video' ? 'video' : 'music'} fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">暂无${categoryType === 'image' ? '图片' : categoryType === 'video' ? '视频' : '音频'}素材</p>
+                </div>
+            `;
+        }
+        
+        let html = '';
+        materialList.forEach(material => {
+            const scoreColor = getScoreColor(material.quality_score, 0.75);
+
+            const downloadStatus = downloadStatusMap[material.id];
+            const isDownloaded = downloadStatus && downloadStatus.downloaded;
+            const downloadedClass = isDownloaded ? 'downloaded' : '';
+            const downloadedBadge = isDownloaded ?
+                `<span class="badge bg-success downloaded-badge position-absolute top-0 end-0" style="transform: translate(10px, -10px); z-index: 10;">
+                    <i class="bi bi-check-circle"></i> 已下载
+                </span>` : '';
+
+            html += `
+                <div class="material-item ${downloadedClass}" data-req-id="${reqId}" data-material-id="${material.id}">
+                    ${downloadedBadge}
+                    <div class="material-media-container">
+                        ${renderMediaPreview(material, categoryType)}
+                    </div>
+                    <div class="material-details">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="material-title">${material.title}</h6>
+                            <div class="form-check">
+                                <input class="form-check-input material-checkbox" type="checkbox"
+                                       data-req-id="${reqId}" data-material-id="${material.id}"
+                                       ${isDownloaded ? 'disabled title="该素材已下载"' : ''}>
+                            </div>
+                        </div>
+                        <div class="material-source">来源: ${material.source}</div>
+                        <div class="material-actions">
+                            <span class="badge score-badge ${scoreColor}">
+                                质量: ${(material.quality_score * 100).toFixed(0)}%
+                            </span>
+                            <span class="badge score-badge bg-info">
+                                相关: ${(material.relevance_score * 100).toFixed(0)}%
+                            </span>
+                            ${isDownloaded ? '<span class="badge bg-secondary">本地已有</span>' : ''}
+                        </div>
+                        <div class="material-tags">
+                            ${material.tags.slice(0, 3).map(tag =>
+                                `<span class="badge bg-light text-dark me-1">${tag}</span>`
+                            ).join('')}
+                        </div>
+                        ${isDownloaded ? `<div class="text-success mt-2"><small><i class="bi bi-check-circle"></i> 已下载: ${downloadStatus.local_path.split('/').pop()}</small></div>` : ''}
+                    </div>
+                </div>
+            `;
+        });
+        
+        return html;
+    }
+    
+    // 渲染媒体预览
+    function renderMediaPreview(material, categoryType) {
+        switch(categoryType) {
+            case 'video':
+                return `
+                    <video controls style="width: 100%; height: 100%; object-fit: cover;">
+                        <source src="${material.thumbnail_url}" type="video/mp4">
+                        您的浏览器不支持视频播放
+                    </video>
+                    <div class="media-overlay">
+                        <i class="fas fa-play-circle fa-3x text-white"></i>
+                    </div>
+                `;
+            case 'audio':
+                return `
+                    <div class="audio-preview d-flex flex-column justify-content-center align-items-center">
+                        <i class="fas fa-music fa-3x text-primary mb-2"></i>
+                        <audio controls class="w-100">
+                            <source src="${material.thumbnail_url}" type="audio/mpeg">
+                            您的浏览器不支持音频播放
+                        </audio>
+                    </div>
+                `;
+            default: // image
+                return `
+                    <img src="${material.thumbnail_url}" 
+                         onerror="this.src='data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzIwIiBoZWlnaHQ9IjE1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZGRkIi8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGZvbnQtZmFtaWx5PSJBcmlhbCIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzk5OSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZHk9Ii4zZW0iPuaXoOazleWKoOi9veWbvueJhzwvdGV4dD48L3N2Zz4='">
+                `;
+        }
+    }
+    
+    // 绑定分类切换事件
+    function bindCategoryTabs(reqId) {
+        const categoryInputs = document.querySelectorAll(`input[name="category-${reqId}"]`);
+        categoryInputs.forEach(input => {
+            input.addEventListener('change', function() {
+                const categoryContents = document.querySelectorAll(`#requirement-${reqId} .material-category-content`);
+                categoryContents.forEach(content => {
+                    content.style.display = 'none';
+                });
+                
+                const targetCategory = this.id.split('-')[0]; // images, videos, audios
+                const targetContent = document.getElementById(`${targetCategory}-content-${reqId}`);
+                if (targetContent) {
+                    targetContent.style.display = 'block';
+                }
+            });
+        });
+    }
+    
+    // 上传素材功能
+    function uploadMaterial(reqId, materialType) {
+        // 创建文件输入元素
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = materialType === 'image' ? 'image/*' : materialType === 'video' ? 'video/*' : 'audio/*';
+        fileInput.multiple = true;
+        
+        fileInput.onchange = function(e) {
+            const files = Array.from(e.target.files);
+            if (files.length === 0) return;
+            
+            const formData = new FormData();
+            formData.append('project_id', projectId);
+            formData.append('requirement_id', reqId);
+            formData.append('material_type', materialType);
+            
+            files.forEach((file, index) => {
+                formData.append(`file_${index}`, file);
+            });
+            
+            // 显示上传进度
+            showToast(`正在上传${files.length}个${materialType === 'image' ? '图片' : materialType === 'video' ? '视频' : '音频'}文件...`, 'info');
+            
+            fetch('/api/materials/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showToast(`成功上传${files.length}个文件`, 'success');
+                    // 刷新素材显示
+                    // 这里可以调用重新获取素材的函数
+                } else {
+                    showToast('上传失败: ' + data.error, 'error');
+                }
+            })
+            .catch(error => {
+                console.error('上传失败:', error);
+                showToast('上传失败，请重试', 'error');
+            });
+        };
+        
+        fileInput.click();
+    }
+    
+    // AI生成素材功能
+    function generateAIMaterial(reqId, materialType) {
+        if (materialType !== 'image') {
+            showToast(`${materialType === 'video' ? '文生视频' : '文生音乐'}功能正在开发中`, 'info');
+            return;
+        }
+        
+        // 获取需求信息
+        const requirement = analysisResults.find(req => req.id === reqId);
+        if (!requirement) {
+            showToast('无法找到需求信息', 'error');
+            return;
+        }
+        
+        showToast('正在使用AI生成图片，请稍候...', 'info');
+        
+        fetch('/api/ai/generate_images', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                prompts: [requirement.primary_concept],
+                style: 'realistic'
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast('AI图片生成成功', 'success');
+                // 刷新素材显示
+                // 这里可以调用重新获取素材的函数
+            } else {
+                showToast('AI图片生成失败: ' + data.error, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('AI图片生成失败:', error);
+            showToast('AI图片生成失败，请重试', 'error');
+        });
+    }
+
+    // 已移除重复的hideCollectionProgress函数，使用统一的版本
+
+    function selectAllHighScoreMaterials() {
+        document.querySelectorAll('.material-checkbox').forEach(checkbox => {
+            const materialItem = checkbox.closest('.material-item');
+            const qualityBadge = materialItem.querySelector('.score-badge');
+            const qualityScore = parseInt(qualityBadge.textContent.match(/\d+/)[0]);
+
+            if (qualityScore >= 70) {
+                checkbox.checked = true;
+                materialItem.classList.add('selected');
+            }
+        });
+        updateSelectedMaterials();
+        updateSelectionCount();
+        showToast('已选择所有高分素材', 'info');
+    }
+
+    function clearMaterialSelection() {
+        document.querySelectorAll('.material-checkbox').forEach(checkbox => {
+            checkbox.checked = false;
+            checkbox.closest('.material-item').classList.remove('selected');
+        });
+        selectedMaterials = {};
+        updateSelectionCount();
+        showToast('已清空选择', 'info');
+    }
+
+    function updateSelectedMaterials() {
+        selectedMaterials = {};
+
+        document.querySelectorAll('.material-checkbox:checked').forEach(checkbox => {
+            const reqId = checkbox.dataset.reqId;
+            const materialId = checkbox.dataset.materialId;
+
+            if (!selectedMaterials[reqId]) {
+                selectedMaterials[reqId] = [];
+            }
+            selectedMaterials[reqId].push(materialId);
+        });
+    }
+
+    function updateSelectionCount() {
+        const totalSelected = Object.values(selectedMaterials).reduce((sum, list) => sum + list.length, 0);
+        document.getElementById('selection-count').textContent = `已选择: ${totalSelected}`;
+    }
+
+    function downloadSelectedMaterials() {
+        updateSelectedMaterials();
+
+        if (Object.keys(selectedMaterials).length === 0) {
+            showToast('请先选择要下载的素材', 'warning');
+            return;
+        }
+
+        const totalSelected = Object.values(selectedMaterials).reduce((sum, list) => sum + list.length, 0);
+
+        // 显示下载进度
+        document.getElementById('download-progress').style.display = 'block';
+        document.getElementById('download-selected-btn').disabled = true;
+
+        fetch('/api/materials/review', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                project_id: projectId,
+                selections: selectedMaterials
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast(`开始下载 ${totalSelected} 个素材，请查看进度`, 'success');
+            } else {
+                showToast('下载启动失败: ' + data.error, 'error');
+                hideDownloadProgress();
+            }
+        })
+        .catch(error => {
+            console.error('下载请求失败:', error);
+            showToast('下载请求失败', 'error');
+            hideDownloadProgress();
+        });
+    }
+
+    function updateDownloadProgress(status) {
+        const progressBar = document.getElementById('download-progress-bar');
+        const statusText = document.getElementById('download-status');
+        const detailsText = document.getElementById('download-details');
+
+        progressBar.style.width = status.progress + '%';
+        statusText.textContent = status.message;
+        detailsText.textContent = `进度: ${status.progress}%`;
+    }
+
+    function showDownloadComplete(data) {
+        hideDownloadProgress();
+        showToast(`下载完成！成功下载 ${data.downloaded_count} 个素材，请到项目详情页面查看和选择`, 'success');
+
+        // 可以在这里刷新素材列表或标记已下载的素材
+        markMaterialsAsDownloaded(data.project_id);
+
+        // 添加跳转提示
+        setTimeout(() => {
+            if (confirm('素材下载完成！是否跳转到项目详情页面查看？')) {
+                window.location.href = `/projects/${data.project_id}`;
+            }
+        }, 2000);
+    }
+
+    function hideDownloadProgress() {
+    safeSetDisplay('download-progress', 'none');
+    safeSetProperty('download-selected-btn', 'disabled', false);
+}
+
+    function markMaterialsAsDownloaded(projectId) {
+        // 标记已下载的素材，可以添加视觉标识
+        document.querySelectorAll('.material-checkbox:checked').forEach(checkbox => {
+            const materialItem = checkbox.closest('.material-item');
+            materialItem.classList.add('downloaded');
+
+            // 添加已下载标识
+            if (!materialItem.querySelector('.downloaded-badge')) {
+                const badge = document.createElement('span');
+                badge.className = 'badge bg-success downloaded-badge position-absolute top-0 end-0';
+                badge.innerHTML = '<i class="bi bi-check-circle"></i> 已下载';
+                badge.style.transform = 'translate(10px, -10px)';
+                materialItem.style.position = 'relative';
+                materialItem.appendChild(badge);
+            }
+        });
+    }
+
+    function loadCachedMaterials() {
+        // 加载缓存的分析结果
+        fetch(`/api/projects/${projectId}/materials/requirements`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.requirements) {
+                    console.log('加载到缓存的分析结果:', data.requirements);
+                    analysisResults = data.requirements;
+                    showAnalysisResults(data.requirements);
+                    updateAnalysisButtonsState(); // 更新按钮状态为"重新分析"
+                    showToast('加载到之前的分析结果', 'info');
+                }
+            })
+            .catch(error => {
+                console.log('没有找到缓存的分析结果:', error);
+            });
+
+        // 加载缓存的收集结果
+        fetch(`/api/projects/${projectId}/materials/collected`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.results) {
+                    console.log('加载到缓存的收集结果:', data.results);
+                    collectionResults = data.results;
+                    showCollectionResults(data.results);
+                    showToast('加载到之前的收集结果，如果下载失败请尝试重新收集', 'info');
+                    // 显示重新收集按钮
+                    const recollectBtn = document.getElementById('recollect-btn');
+                    if (recollectBtn) recollectBtn.style.display = 'inline-block';
+                }
+            })
+            .catch(error => {
+                console.log('没有找到缓存的收集结果:', error);
+            });
+
+        // 加载已下载的素材状态
+        fetch(`/api/projects/${projectId}/materials/downloaded`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.materials.length > 0) {
+                    console.log('加载到已下载的素材:', data.materials);
+                    markDownloadedMaterials(data.materials);
+                    showToast(`发现 ${data.materials.length} 个已下载的素材`, 'info');
+                }
+            })
+            .catch(error => {
+                console.log('没有找到已下载的素材:', error);
+            });
+    }
+
+    function markDownloadedMaterials(downloadedMaterials) {
+        // 标记已下载的素材
+        downloadedMaterials.forEach(material => {
+            const materialId = material.material_id;
+            if (materialId) {
+                // 查找对应的素材元素并标记
+                const materialElement = document.querySelector(`[data-material-id="${materialId}"]`);
+                if (materialElement) {
+                    materialElement.classList.add('downloaded');
+
+                    // 添加已下载标识
+                    if (!materialElement.querySelector('.downloaded-badge')) {
+                        const badge = document.createElement('span');
+                        badge.className = 'badge bg-success downloaded-badge position-absolute top-0 end-0';
+                        badge.innerHTML = '<i class="bi bi-check-circle"></i> 已下载';
+                        badge.style.transform = 'translate(10px, -10px)';
+                        materialElement.style.position = 'relative';
+                        materialElement.appendChild(badge);
+                    }
+                }
+            }
+        });
+    }
+
+    function clearCollectionCache() {
+        // 清理收集缓存
+        fetch(`/api/projects/${projectId}/materials/clear_cache`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                console.log('收集缓存已清理');
+                
+                // 只隐藏素材相关的元素，保留分析结果
+                const elementsToHide = [
+                    'collection-results',
+                    'materials-review',
+                    'recollect-btn',
+                    'collection-section'
+                    // 注意：不隐藏 'analysis-results'，保留需求分析结果
+                ];
+
+                elementsToHide.forEach(elementId => {
+                    const element = document.getElementById(elementId);
+                    if (element) {
+                        element.style.display = 'none';
+                        console.log(`已隐藏素材元素: ${elementId}`);
+                    } else {
+                        console.log(`素材元素不存在，跳过: ${elementId}`);
+                    }
+                });
+
+                // 只重置收集相关的变量，保留分析结果
+                collectionResults = {};
+                // 注意：不清空 analysisResults，保留需求分析结果
+
+                // 重置收集相关按钮状态
+                const buttonsToReset = [
+                    'auto-collect-btn',
+                    'start-collection-btn'
+                ];
+
+                buttonsToReset.forEach(buttonId => {
+                    const button = document.getElementById(buttonId);
+                    if (button) {
+                        button.disabled = false;
+                        console.log(`已重置收集按钮: ${buttonId}`);
+                    }
+                });
+
+                // 保持分析按钮的"重新分析"状态
+                updateAnalysisButtonsState();
+
+                showToast('素材缓存已清理，可以重新收集', 'success');
+            }
+        })
+        .catch(error => {
+            console.error('清理收集缓存失败:', error);
+        showToast('清理缓存失败: ' + error.message, 'error');
+    });
+}
+
+function safeSetDisplay(elementId, display = 'none') {
+    const element = document.getElementById(elementId);
+    if (element) {
+        element.style.display = display;
+        return true;
+    } else {
+        console.warn(`元素 ${elementId} 不存在`);
+        return false;
+    }
+}
+
+
+function safeSetProperty(elementId, property, value) {
+    const element = document.getElementById(elementId);
+    if (element) {
+        element[property] = value;
+        return true;
+    } else {
+        console.warn(`元素 ${elementId} 不存在`);
+        return false;
+    }
+}
+
+function safeSetInnerHTML(elementId, html) {
+    const element = document.getElementById(elementId);
+    if (element) {
+        element.innerHTML = html;
+        return true;
+    } else {
+        console.warn(`元素 ${elementId} 不存在`);
+        return false;
+    }
+}
+
+
+    // 工具函数
+    function showToast(message, type = 'info') {
+        const toast = document.getElementById('notification-toast');
+        const toastMessage = document.getElementById('toast-message');
+
+        // 设置消息内容
+        toastMessage.textContent = message;
+
+        // 设置样式
+        toast.className = 'toast';
+        if (type === 'success') {
+            toast.classList.add('bg-success', 'text-white');
+        } else if (type === 'error') {
+            toast.classList.add('bg-danger', 'text-white');
+        } else if (type === 'warning') {
+            toast.classList.add('bg-warning', 'text-dark');
+        } else {
+            toast.classList.add('bg-info', 'text-white');
+        }
+
+        // 显示 Toast
+        const bsToast = new bootstrap.Toast(toast);
+        bsToast.show();
+    }
+
+    // 绑定素材选择事件
+    document.addEventListener('change', function(e) {
+        if (e.target.classList.contains('material-checkbox')) {
+            const materialItem = e.target.closest('.material-item');
+            if (e.target.checked) {
+                materialItem.classList.add('selected');
+            } else {
+                materialItem.classList.remove('selected');
+            }
+            updateSelectionCount();
+        }
+    });
+
+    // 绑定素材项目点击事件
+    document.addEventListener('click', function(e) {
+        if (e.target.closest('.material-item') && !e.target.classList.contains('material-checkbox')) {
+            const materialItem = e.target.closest('.material-item');
+            const checkbox = materialItem.querySelector('.material-checkbox');
+            checkbox.checked = !checkbox.checked;
+
+            if (checkbox.checked) {
+                materialItem.classList.add('selected');
+            } else {
+                materialItem.classList.remove('selected');
+            }
+            updateSelectionCount();
+        }
+    });
+
+    // ================== 新增交互逻辑 ==================
+
+    // 检查项目是否有文案内容
+    function checkProjectContent() {
+        return fetch(`/api/projects/${projectId}/files/script/view`)
+            .then(response => {
+                if (response.ok) {
+                    // 如果返回200，说明有脚本文件
+                    console.log('项目已有脚本文件');
+                    return true;
+                } else if (response.status === 404) {
+                    // 404说明没有脚本文件
+                    console.log('项目暂无脚本文件');
+                    return false;
+                } else {
+                    // 其他错误，假设有内容
+                    console.log('检查脚本文件状态异常，假设有内容');
+                    return true;
+                }
+            })
+            .catch(error => {
+                console.error('检查项目内容失败:', error);
+                // 如果检查失败，假设有内容，避免强制用户生成AI文案
+                return true;
+            });
+    }
+
+    // AI文案生成
+    function generateAIContent(topic, style, length) {
+        const progressDiv = document.getElementById('ai-generation-progress');
+        const form = document.getElementById('ai-content-form');
+        
+        progressDiv.style.display = 'block';
+        form.style.display = 'none';
+        
+        return fetch('/api/ai/generate_content', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                project_id: projectId,
+                topic: topic,
+                style: style,
+                length: length
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            progressDiv.style.display = 'none';
+            form.style.display = 'block';
+            return data;
+        });
+    }
+
+    // 等待DOM加载完成后绑定事件
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('页面加载完成，项目ID:', projectId);
+        initializeSocket();
+        loadPerformanceConfigs();
+        bindEvents();
+        initializeEventListeners();
+        loadCachedMaterials();
+        
+        // 初始化WebSocket分析事件监听
+        setTimeout(() => {
+            initializeAnalysisSocket();
+            // 初始化按钮状态
+            updateAnalysisButtonsState();
+        }, 500);
+        
+        // 显示欢迎消息
+        showToast('欢迎使用智能素材收集系统！', 'success');
+    });
+
+    // 初始化事件监听器
+    function initializeEventListeners() {
+        // 修改快速分析按钮事件
+        const quickAnalyzeBtn = document.getElementById('quick-analyze-btn');
+        if (quickAnalyzeBtn) {
+            quickAnalyzeBtn.addEventListener('click', async function() {
+                try {
+                    // 检查是否是重新分析
+                    const isReanalysis = analysisResults && analysisResults.length > 0;
+                    
+                    if (isReanalysis) {
+                        // 重新分析需要确认
+                        if (!confirm('重新分析将清除当前的分析结果和未下载的素材，确定要继续吗？')) {
+                            return;
+                        }
+                    } else {
+                        // 首次分析需要检查是否有文案内容
+                        const hasContent = await checkProjectContent();
+                        
+                        if (!hasContent) {
+                            // 显示AI文案生成对话框
+                            const aiModal = new bootstrap.Modal(document.getElementById('aiContentModal'));
+                            aiModal.show();
+                            return;
+                        }
+                    }
+                    
+                    // 开始分析（传入是否是重新分析的标志）
+                    startAnalysis(isReanalysis);
+                    
+                } catch (error) {
+                    console.error('启动分析失败:', error);
+                    showToast('启动分析失败，请重试', 'error');
+                }
+            });
+        }
+
+        // AI文案生成按钮事件
+        const generateContentBtn = document.getElementById('generate-content-btn');
+        if (generateContentBtn) {
+            generateContentBtn.addEventListener('click', async function() {
+        const topic = document.getElementById('content-topic').value;
+        const style = document.getElementById('content-style').value;
+        const length = document.getElementById('content-length').value;
+        
+        if (!topic.trim()) {
+            showToast('请输入主题或关键词', 'warning');
+            return;
+        }
+        
+        try {
+            const result = await generateAIContent(topic, style, length);
+            
+            if (result.success) {
+                // 关闭AI文案对话框
+                bootstrap.Modal.getInstance(document.getElementById('aiContentModal')).hide();
+                showToast('AI文案生成成功，开始智能分析', 'success');
+                
+                // 开始分析（首次分析，因为是刚生成的内容）
+                setTimeout(() => {
+                    startAnalysis(false);
+                }, 1000);
+            } else {
+                showToast('AI文案生成失败: ' + result.error, 'error');
+            }
+        } catch (error) {
+                console.error('AI文案生成失败:', error);
+                showToast('AI文案生成失败，请重试', 'error');
+            }
+            });
+        }
+
+        // 开始自动收集按钮事件
+        const startAutoCollectionBtn = document.getElementById('start-auto-collection-btn');
+        if (startAutoCollectionBtn) {
+            startAutoCollectionBtn.addEventListener('click', function() {
+                // 关闭确认对话框
+                bootstrap.Modal.getInstance(document.getElementById('analysisCompleteModal')).hide();
+                
+                // 开始收集
+                setTimeout(() => {
+                    startCollection();
+                }, 500);
+            });
+        }
+    }
+
+    // 显示分析进度
+    function showAnalysisProgress() {
+        const quickAnalyzeBtn = document.getElementById('quick-analyze-btn');
+        const analyzeScriptBtn = document.getElementById('analyze-script-btn');
+        
+        if (quickAnalyzeBtn) {
+            quickAnalyzeBtn.disabled = true;
+            quickAnalyzeBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>分析中...';
+        }
+        if (analyzeScriptBtn) {
+            analyzeScriptBtn.disabled = true;
+            analyzeScriptBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>分析中...';
+        }
+    }
+
+    // 隐藏分析进度并更新按钮状态
+    function hideAnalysisProgress() {
+        updateAnalysisButtonsState();
+    }
+
+    // 更新分析按钮状态
+    function updateAnalysisButtonsState() {
+        const quickAnalyzeBtn = document.getElementById('quick-analyze-btn');
+        const analyzeScriptBtn = document.getElementById('analyze-script-btn');
+        
+        const hasAnalysisResults = analysisResults && analysisResults.length > 0;
+        
+        if (quickAnalyzeBtn) {
+            quickAnalyzeBtn.disabled = false;
+            if (hasAnalysisResults) {
+                quickAnalyzeBtn.innerHTML = '<i class="fas fa-redo me-2"></i>重新分析';
+                quickAnalyzeBtn.className = 'btn btn-outline-primary';
+            } else {
+                quickAnalyzeBtn.innerHTML = '<i class="fas fa-lightning me-2"></i>开始智能分析';
+                quickAnalyzeBtn.className = 'btn btn-primary';
+            }
+        }
+        
+        if (analyzeScriptBtn) {
+            analyzeScriptBtn.disabled = false;
+            if (hasAnalysisResults) {
+                analyzeScriptBtn.innerHTML = '<i class="fas fa-redo me-2"></i>重新分析';
+                analyzeScriptBtn.className = 'btn btn-outline-primary';
+            } else {
+                analyzeScriptBtn.innerHTML = '<i class="fas fa-brain me-2"></i>开始智能分析';
+                analyzeScriptBtn.className = 'btn btn-primary';
+            }
+        }
+    }
+
+    // 显示收集进度
+    function showCollectionProgress() {
+        // 显示进度条
+        document.getElementById('collection-progress').style.display = 'block';
+        
+        // 禁用相关按钮
+        const buttonsToDisable = ['start-collection-btn', 'auto-collect-btn', 'start-auto-collection-btn', 'recollect-btn'];
+        buttonsToDisable.forEach(btnId => {
+            const btn = document.getElementById(btnId);
+            if (btn) {
+                btn.disabled = true;
+                if (btnId === 'start-auto-collection-btn') {
+                    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>收集中...';
+                }
+            }
+        });
+        
+        // 重置进度条
+        const progressBar = document.getElementById('collection-progress-bar');
+        const statusText = document.getElementById('collection-status');
+        const detailsText = document.getElementById('collection-details');
+        if (progressBar) progressBar.style.width = '0%';
+        if (statusText) statusText.textContent = '正在收集素材...';
+        if (detailsText) detailsText.textContent = '准备中...';
+        
+        console.log('显示收集进度条');
+    }
+
+    // 隐藏收集进度
+    function hideCollectionProgress() {
+        // 隐藏进度条
+        const progressElement = document.getElementById('collection-progress');
+        if (progressElement) {
+            progressElement.style.display = 'none';
+        }
+        
+        // 重新启用相关按钮
+        const buttonsToEnable = ['start-collection-btn', 'auto-collect-btn', 'start-auto-collection-btn', 'recollect-btn'];
+        buttonsToEnable.forEach(btnId => {
+            const btn = document.getElementById(btnId);
+            if (btn) {
+                btn.disabled = false;
+                if (btnId === 'start-auto-collection-btn') {
+                    btn.innerHTML = '<i class="fas fa-magic me-2"></i>开始自动收集';
+                }
+            }
+        });
+        
+        console.log('隐藏收集进度条');
+    }
+
+    // 当前分析任务ID
+    let currentAnalysisTaskId = null;
+
+    // 初始化WebSocket事件监听
+    function initializeAnalysisSocket() {
+        // 尝试获取全局socket，如果不存在则尝试初始化
+        const socket = window.socket || window.io?.();
+        if (!socket) {
+            console.error('WebSocket未初始化，尝试延迟初始化');
+            setTimeout(initializeAnalysisSocket, 1000);
+            return;
+        }
+        window.socket = socket;
+
+        // 监听分析进度更新
+        window.socket.on('analysis_progress', function(data) {
+            if (data.task_id === currentAnalysisTaskId) {
+                console.log('分析进度更新:', data);
+                updateAnalysisProgressMessage(data.status);
+            }
+        });
+
+        // 监听分析完成
+        window.socket.on('analysis_complete', function(data) {
+            if (data.task_id === currentAnalysisTaskId) {
+                console.log('分析完成:', data);
+                
+                if (data.requirements && data.requirements.length > 0) {
+                    // 存储分析结果
+                    analysisResults = data.requirements;
+                    
+                    // 更新按钮状态（现在显示"重新分析"）
+                    hideAnalysisProgress();
+                    
+                    // 显示分析结果
+                    showAnalysisResults(data.requirements);
+                    
+                    // 显示确认对话框
+                    document.getElementById('requirements-count').textContent = data.requirements.length;
+                    const modal = new bootstrap.Modal(document.getElementById('analysisCompleteModal'));
+                    modal.show();
+                } else {
+                    hideAnalysisProgress();
+                    showToast('分析完成，但未找到素材需求', 'warning');
+                }
+                currentAnalysisTaskId = null;
+            }
+        });
+
+        // 监听分析错误
+        window.socket.on('analysis_error', function(data) {
+            if (data.task_id === currentAnalysisTaskId) {
+                console.error('分析失败:', data);
+                hideAnalysisProgress();
+                showToast('分析失败: ' + data.error, 'error');
+                currentAnalysisTaskId = null;
+            }
+        });
+    }
+
+    // 更新分析进度消息
+    function updateAnalysisProgressMessage(status) {
+        const analyzeBtn = document.getElementById('quick-analyze-btn');
+        if (analyzeBtn && status && status.message) {
+            analyzeBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>${status.message}`;
+        }
+    }
+
+    // 清理分析结果
+    function clearAnalysisResults() {
+        // 清空分析结果
+        analysisResults = [];
+        
+        // 隐藏分析结果相关元素
+        const analysisElements = ['analysis-results'];
+        analysisElements.forEach(elementId => {
+            const element = document.getElementById(elementId);
+            if (element) {
+                element.style.display = 'none';
+            }
+        });
+        
+        // 清理未下载的素材（保留已下载的）
+        clearUndownloadedMaterials();
+        
+        // 更新按钮状态
+        updateAnalysisButtonsState();
+    }
+
+    // 清理未下载的素材
+    function clearUndownloadedMaterials() {
+        // 清空收集结果
+        collectionResults = {};
+        
+        // 隐藏素材相关元素
+        const elementsToHide = [
+            'collection-results',
+            'materials-review', 
+            'recollect-btn',
+            'collection-section'
+        ];
+        
+        elementsToHide.forEach(elementId => {
+            const element = document.getElementById(elementId);
+            if (element) {
+                element.style.display = 'none';
+            }
+        });
+    }
+
+    // 仅清理素材收集结果（用于重新收集）
+    function clearMaterialsOnly() {
+        // 清空收集结果
+        collectionResults = {};
+        
+        // 清空素材展示区域内容
+        const materialsReview = document.getElementById('materials-review');
+        if (materialsReview) {
+            materialsReview.innerHTML = '';
+        }
+        
+        // 隐藏素材相关元素但保持收集区域显示
+        const elementsToHide = [
+            'collection-results'
+        ];
+        
+        elementsToHide.forEach(elementId => {
+            const element = document.getElementById(elementId);
+            if (element) {
+                element.style.display = 'none';
+            }
+        });
+        
+        console.log('已清理素材数据，保留分析结果');
+    }
+
+    // 开始分析函数
+    function startAnalysis(isReanalysis = false) {
+        // 如果是重新分析，先清理之前的结果
+        if (isReanalysis) {
+            clearAnalysisResults();
+            showToast('正在重新分析，清理之前的结果...', 'info');
+        }
+        
+        showAnalysisProgress();
+        
+        fetch('/api/materials/intelligent_analyze', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                project_id: projectId,
+                force_reanalysis: isReanalysis
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.task_id) {
+                // 保存任务ID，等待WebSocket事件
+                currentAnalysisTaskId = data.task_id;
+                showToast(data.message || '开始智能分析...', 'info');
+            } else {
+                hideAnalysisProgress();
+                showToast('启动分析失败: ' + (data.error || '未知错误'), 'error');
+            }
+        })
+        .catch(error => {
+            hideAnalysisProgress();
+            console.error('启动分析失败:', error);
+            showToast('启动分析失败，请重试', 'error');
+        });
+    }
+
+
+    // 修改原有的收集函数
+    function startCollection() {
+        if (!analysisResults || analysisResults.length === 0) {
+            showToast('请先进行智能分析', 'warning');
+            return;
+        }
+        
+        showCollectionProgress();
+        
+        fetch('/api/materials/intelligent_collect', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                project_id: projectId,
+                requirements: analysisResults
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast('开始收集素材', 'success');
+            } else {
+                hideCollectionProgress();
+                showToast('启动收集失败: ' + data.error, 'error');
+            }
+        })
+        .catch(error => {
+            hideCollectionProgress();
+            console.error('启动收集失败:', error);
+            showToast('启动收集失败，请重试', 'error');
+        });
+    }
+
+    // 重新收集素材函数（仅清理素材，保留分析结果）
+    function startRecollection() {
+        if (!analysisResults || analysisResults.length === 0) {
+            showToast('请先进行智能分析', 'warning');
+            return;
+        }
+        
+        // 仅清理素材数据，保留分析结果
+        clearMaterialsOnly();
+        showToast('正在重新收集素材，保留分析结果...', 'info');
+        
+        // 延迟一下再开始收集，让用户看到提示
+        setTimeout(() => {
+            startCollection();
+        }, 500);
+    }
+
+    // 针对单个需求重新搜索素材
+    async function researchSingleRequirement(reqId) {
+        console.log('🔍 开始单个需求重新搜索');
+        console.log('reqId:', reqId);
+        console.log('analysisResults:', analysisResults);
+        
+        if (!analysisResults || analysisResults.length === 0) {
+            showToast('请先进行智能分析', 'warning');
+            return;
+        }
+
+        // 从reqId中提取索引 (格式: requirement_0, requirement_1, 等)
+        const reqIndex = parseInt(reqId.replace('requirement_', ''));
+        console.log('提取的索引:', reqIndex);
+        
+        if (isNaN(reqIndex) || reqIndex < 0 || reqIndex >= analysisResults.length) {
+            console.error('无效的需求索引:', reqIndex, '总需求数:', analysisResults.length);
+            showToast('无效的需求ID', 'error');
+            return;
+        }
+
+        // 根据索引找到对应的需求
+        const requirement = analysisResults[reqIndex];
+        console.log('找到的需求:', requirement);
+        
+        if (!requirement) {
+            showToast('未找到对应的需求', 'error');
+            return;
+        }
+
+        // 询问用户是补充搜索还是替换搜索
+        const searchMode = await showSearchModeDialog(requirement.primary_concept || '此需求');
+        if (!searchMode) {
+            return; // 用户取消
+        }
+
+        // 显示单个需求的搜索进度
+        showSingleRequirementProgress(reqId, requirement.primary_concept || '需求');
+        
+        // 调用后端API进行单个需求的搜索
+        fetch('/api/materials/research_single_requirement', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                project_id: projectId,
+                requirement_id: reqId,
+                requirement: requirement,
+                search_mode: searchMode // 添加搜索模式
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast(`开始为"${requirement.primary_concept || '需求'}"重新搜索素材`, 'success');
+            } else {
+                hideSingleRequirementProgress(reqId);
+                showToast('启动重新搜索失败: ' + data.error, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('启动单个需求重新搜索失败:', error);
+            hideSingleRequirementProgress(reqId);
+            showToast('启动重新搜索失败，请重试', 'error');
+        });
+    }
+
+    // 显示单个需求的搜索进度
+    function showSingleRequirementProgress(reqId, conceptName) {
+        const reqElement = document.getElementById(`requirement-${reqId}`);
+        if (!reqElement) return;
+
+        // 在需求区域顶部显示进度指示器
+        const progressHtml = `
+            <div class="single-requirement-progress alert alert-info mb-3" id="progress-${reqId}">
+                <div class="d-flex align-items-center">
+                    <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                    <span>正在为"${conceptName}"重新搜索素材...</span>
+                </div>
+            </div>
+        `;
+        
+        const reqContent = reqElement.querySelector('.requirement-body');
+        if (reqContent) {
+            reqContent.insertAdjacentHTML('afterbegin', progressHtml);
+        }
+    }
+
+    // 隐藏单个需求的搜索进度
+    function hideSingleRequirementProgress(reqId) {
+        const progressElement = document.getElementById(`progress-${reqId}`);
+        if (progressElement) {
+            progressElement.remove();
+        }
+    }
+
+    // 更新单个需求的素材显示
+    function updateSingleRequirementDisplay(reqId, materials) {
+        console.log('🔄 更新单个需求素材显示');
+        console.log('reqId:', reqId);
+        console.log('materials:', materials);
+        
+        if (!materials || typeof materials !== 'object') {
+            console.error('素材数据无效:', materials);
+            return;
+        }
+        
+        // 使用现有系统的渲染方法，不需要下载状态检查（新搜索的素材肯定没下载）
+        try {
+            renderMaterialsByCategory(reqId, materials, {});
+            console.log('✅ 使用现有渲染方法成功更新素材显示');
+        } catch (error) {
+            console.error('使用现有渲染方法失败，回退到简单渲染:', error);
+            // 回退到简单渲染方法
+            updateSingleRequirementDisplaySimple(reqId, materials);
+        }
+        
+        // 计算并更新总数显示
+        let totalCount = 0;
+        Object.values(materials).forEach(itemList => {
+            if (Array.isArray(itemList)) {
+                totalCount += itemList.length;
+            }
+        });
+        
+        console.log('总素材数量:', totalCount);
+        
+        // 更新总数显示
+        const requirementSection = document.querySelector(`#requirement-${reqId}`).closest('.requirement-section');
+        if (requirementSection) {
+            const badgeElement = requirementSection.querySelector('.badge.bg-info');
+            if (badgeElement) {
+                badgeElement.textContent = `共 ${totalCount} 个素材`;
+                console.log('更新了总数显示');
+            }
+        } else {
+            console.warn(`未找到需求区域: #requirement-${reqId}`);
+        }
+        
+        // 确保素材展示区域可见
+        const materialsSection = document.getElementById('materials-section');
+        if (materialsSection) {
+            materialsSection.style.display = 'block';
+        }
+        
+        const materialsReview = document.getElementById('materials-review');
+        if (materialsReview) {
+            materialsReview.style.display = 'block';
+        }
+        
+        console.log('✅ 单个需求素材显示更新完成');
+    }
+
+    // 简单的素材显示更新方法（作为回退选项）
+    function updateSingleRequirementDisplaySimple(reqId, materials) {
+        console.log('🔄 使用简单方法更新素材显示');
+        
+        Object.entries(materials).forEach(([type, items]) => {
+            if (Array.isArray(items)) {
+                console.log(`${type} 类型素材数量:`, items.length);
+                
+                // 更新各类型素材的数量显示
+                const countElement = document.getElementById(`${type}-count-${reqId}`);
+                if (countElement) {
+                    countElement.textContent = items.length;
+                    console.log(`更新了 ${type} 计数显示`);
+                }
+                
+                // 更新对应的素材网格
+                const gridElement = document.getElementById(`${type}-grid-${reqId}`);
+                if (gridElement) {
+                    updateMaterialGrid(gridElement, items, type);
+                    console.log(`更新了 ${type} 素材网格`);
+                }
+            }
+        });
+    }
+
+    // 辅助函数：安全地格式化分数显示
+    function formatScore(score, defaultValue = 0) {
+        if (score === null || score === undefined || isNaN(score)) {
+            return (defaultValue * 100).toFixed(0);
+        }
+        return (score * 100).toFixed(0);
+    }
+
+    // 辅助函数：获取分数颜色
+    function getScoreColor(score, defaultValue = 0) {
+        const safeScore = (score === null || score === undefined || isNaN(score)) ? defaultValue : score;
+        return safeScore > 0.7 ? 'bg-success' : safeScore > 0.5 ? 'bg-warning' : 'bg-danger';
+    }
+
+    // 显示搜索模式选择对话框
+    function showSearchModeDialog(conceptName) {
+        return new Promise((resolve) => {
+            // 创建模态对话框
+            const modal = document.createElement('div');
+            modal.className = 'modal fade';
+            modal.innerHTML = `
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">选择搜索模式</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p>为"${conceptName}"搜索素材，请选择搜索模式：</p>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="card border-success h-100">
+                                        <div class="card-body text-center">
+                                            <i class="fas fa-plus fa-2x text-success mb-2"></i>
+                                            <h6 class="card-title">补充搜索</h6>
+                                            <p class="card-text small">在现有素材基础上添加新素材，自动去重</p>
+                                            <button class="btn btn-success search-mode-btn" data-mode="append">
+                                                选择补充搜索
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="card border-warning h-100">
+                                        <div class="card-body text-center">
+                                            <i class="fas fa-redo fa-2x text-warning mb-2"></i>
+                                            <h6 class="card-title">替换搜索</h6>
+                                            <p class="card-text small">清除现有素材，使用全新的搜索结果</p>
+                                            <button class="btn btn-warning search-mode-btn" data-mode="replace">
+                                                选择替换搜索
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+            
+            // 初始化模态框
+            const bootstrapModal = new bootstrap.Modal(modal);
+            bootstrapModal.show();
+            
+            // 绑定事件
+            modal.querySelectorAll('.search-mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const mode = btn.getAttribute('data-mode');
+                    bootstrapModal.hide();
+                    resolve(mode);
+                });
+            });
+            
+            // 取消事件
+            modal.addEventListener('hidden.bs.modal', () => {
+                document.body.removeChild(modal);
+                if (!modal.dataset.resolved) {
+                    resolve(null);
+                }
+            });
+            
+            // 标记解决状态
+            modal.querySelectorAll('.search-mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    modal.dataset.resolved = 'true';
+                });
+            });
+        });
+    }
+
+    // 更新素材网格显示
+    function updateMaterialGrid(gridElement, items, materialType) {
+        console.log(`🖼️ 更新 ${materialType} 素材网格, 素材数量:`, items.length);
+        
+        if (!gridElement) {
+            console.error('网格元素不存在');
+            return;
+        }
+        
+        if (!Array.isArray(items)) {
+            console.error('素材列表不是数组:', items);
+            return;
+        }
+        
+        gridElement.innerHTML = '';
+        
+        items.forEach((item, index) => {
+            const materialItem = document.createElement('div');
+            materialItem.className = 'material-item';
+            
+            console.log(`处理第 ${index + 1} 个 ${materialType} 素材:`, item.title || item.id);
+            
+            if (materialType === 'images') {
+                materialItem.innerHTML = `
+                    <div class="material-card">
+                        <div class="material-preview">
+                            <img src="${item.url || item.path}" alt="${item.title || '素材'}" 
+                                 onerror="this.src='data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgZmlsbD0iI2VlZSIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBmb250LWZhbWlseT0iQXJpYWwiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM5OTkiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGR5PSIuM2VtIj7liqDovb3lpLHotKU8L3RleHQ+PC9zdmc+'">
+                        </div>
+                        <div class="material-info">
+                            <h6 class="material-title">${item.title || '未命名素材'}</h6>
+                            <p class="material-desc">${item.description || '无描述'}</p>
+                            <div class="material-actions">
+                                <button class="btn btn-sm btn-primary" onclick="downloadMaterial('${item.url}', '${item.title || 'material'}')">
+                                    <i class="fas fa-download"></i> 下载
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (materialType === 'videos') {
+                materialItem.innerHTML = `
+                    <div class="material-card">
+                        <div class="material-preview video-preview">
+                            <video controls style="width: 100%; height: 150px;">
+                                <source src="${item.url || item.path}" type="video/mp4">
+                                您的浏览器不支持视频播放
+                            </video>
+                        </div>
+                        <div class="material-info">
+                            <h6 class="material-title">${item.title || '未命名视频'}</h6>
+                            <p class="material-desc">${item.description || '无描述'}</p>
+                            <div class="material-actions">
+                                <button class="btn btn-sm btn-primary" onclick="downloadMaterial('${item.url}', '${item.title || 'video'}')">
+                                    <i class="fas fa-download"></i> 下载
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (materialType === 'audios') {
+                materialItem.innerHTML = `
+                    <div class="material-card">
+                        <div class="material-preview audio-preview">
+                            <audio controls style="width: 100%;">
+                                <source src="${item.url || item.path}" type="audio/mpeg">
+                                您的浏览器不支持音频播放
+                            </audio>
+                        </div>
+                        <div class="material-info">
+                            <h6 class="material-title">${item.title || '未命名音频'}</h6>
+                            <p class="material-desc">${item.description || '无描述'}</p>
+                            <div class="material-actions">
+                                <button class="btn btn-sm btn-primary" onclick="downloadMaterial('${item.url}', '${item.title || 'audio'}')">
+                                    <i class="fas fa-download"></i> 下载
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            gridElement.appendChild(materialItem);
+        });
+    }
+
+    // 页面加载时恢复数据
+    function loadExistingData() {
+        console.log('尝试加载现有数据...');
+        
+        // 加载分析结果
+        fetch(`/api/projects/${projectId}/analysis_results`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.requirements && data.requirements.length > 0) {
+                    console.log('发现现有分析结果:', data.requirements);
+                    analysisResults = data.requirements;
+                    showAnalysisResults(data.requirements);
+                    
+                    // 启用相关按钮
+                    safeSetProperty('auto-collect-btn', 'disabled', false);
+                    
+                    // 尝试加载收集结果
+                    loadCollectionResults();
+                } else {
+                    console.log('未发现分析结果');
+                }
+            })
+            .catch(error => {
+                console.log('加载分析结果失败:', error);
+            });
+    }
+    
+    // 加载收集结果
+    function loadCollectionResults() {
+        fetch(`/api/projects/${projectId}/collection_results`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.results && Object.keys(data.results).length > 0) {
+                    console.log('发现现有收集结果:', data.results);
+                    showCollectionResults(data.results);
+                } else {
+                    console.log('未发现收集结果');
+                }
+            })
+            .catch(error => {
+                console.log('加载收集结果失败:', error);
+            });
+    }
+    
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('页面加载完成，开始初始化...');
+        
+        // 延迟加载数据，确保DOM完全准备好
+        setTimeout(() => {
+            loadExistingData();
+        }, 1000);
+        
+        // 初始化socket连接
+        initializeAnalysisSocket();
+    });
+
+</script>
+
+<!-- 智能分析完成确认对话框 -->
+<div class="modal fade" id="analysisCompleteModal" tabindex="-1" aria-labelledby="analysisCompleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title" id="analysisCompleteModalLabel">
+                    <i class="fas fa-check-circle me-2"></i>智能分析完成
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="text-center mb-3">
+                    <i class="fas fa-robot fa-3x text-success mb-3"></i>
+                    <h6>系统已成功分析您的内容</h6>
+                    <p class="text-muted mb-4">发现了 <span id="requirements-count" class="fw-bold text-primary">0</span> 个素材需求</p>
+                </div>
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    是否立即开始自动收集素材？系统将根据分析结果智能收集相关图片、视频和音频素材。
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-2"></i>稍后处理
+                </button>
+                <button type="button" class="btn btn-success" id="start-auto-collection-btn">
+                    <i class="fas fa-magic me-2"></i>开始自动收集
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- AI文案生成对话框 -->
+<div class="modal fade" id="aiContentModal" tabindex="-1" aria-labelledby="aiContentModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="aiContentModalLabel">
+                    <i class="fas fa-magic me-2"></i>AI智能文案生成
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    检测到该项目尚未上传文案内容，建议先使用AI生成文案，然后进行智能分析。
+                </div>
+                <form id="ai-content-form">
+                    <div class="mb-3">
+                        <label for="content-topic" class="form-label">主题/关键词</label>
+                        <input type="text" class="form-control" id="content-topic" placeholder="请输入视频主题或关键词">
+                    </div>
+                    <div class="mb-3">
+                        <label for="content-style" class="form-label">内容风格</label>
+                        <select class="form-select" id="content-style">
+                            <option value="educational">教育科普</option>
+                            <option value="entertainment">娱乐轻松</option>
+                            <option value="business">商业专业</option>
+                            <option value="storytelling">故事叙述</option>
+                            <option value="review">产品评测</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="content-length" class="form-label">预期时长</label>
+                        <select class="form-select" id="content-length">
+                            <option value="short">短视频 (30-60秒)</option>
+                            <option value="medium">中等长度 (1-3分钟)</option>
+                            <option value="long">长视频 (3-10分钟)</option>
+                        </select>
+                    </div>
+                </form>
+                <div id="ai-generation-progress" style="display: none;">
+                    <div class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">生成中...</span>
+                        </div>
+                        <p class="mt-2">AI正在生成文案，请稍候...</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">跳过</button>
+                <button type="button" class="btn btn-primary" id="generate-content-btn">
+                    <i class="fas fa-magic me-2"></i>生成文案
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

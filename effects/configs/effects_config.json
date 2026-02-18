@@ -1,0 +1,41 @@
+{
+  "transitions": {
+    "fade": {
+      "enabled": true,
+      "default_duration": 0.5,
+      "description": "淡入淡出转场"
+    },
+    "glitch": {
+      "enabled": true,
+      "default_duration": 0.3,
+      "description": "故障风格转场",
+      "parameters": {
+        "intensity": 0.5,
+        "frequency": 10
+      }
+    },
+    "matrix": {
+      "enabled": true,
+      "default_duration": 1.0,
+      "description": "矩阵风格转场"
+    }
+  },
+  "filters": {
+    "cyberpunk": {
+      "enabled": true,
+      "description": "赛博朋克滤镜",
+      "parameters": {
+        "blue_boost": 1.3,
+        "contrast": 1.2
+      }
+    },
+    "vintage": {
+      "enabled": true,
+      "description": "复古滤镜",
+      "parameters": {
+        "sepia_strength": 0.7,
+        "vignette_radius": 0.8
+      }
+    }
+  }
+}

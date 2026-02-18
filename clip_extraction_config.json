@@ -1,0 +1,207 @@
+{
+  "clip_extraction": {
+    "enabled": true,
+    "cache_dir": "cache/clip_analysis",
+    "temp_dir": "temp/clips",
+
+    "scene_detection": {
+      "enabled": true,
+      "method": "auto",
+      "threshold": 30.0,
+      "min_scene_duration": 2.0,
+      "use_scenedetect": true
+    },
+
+    "keyword_extraction": {
+      "enabled": true,
+      "ocr_confidence": 0.7,
+      "languages": ["ch_sim", "en"],
+      "roi_detection": true,
+      "context_window": 5.0
+    },
+
+    "game_extraction": {
+      "enabled": true,
+      "supported_games": ["lol", "dota2", "csgo", "pubg", "general"],
+      "kill_keywords": ["击杀", "KILL", "Eliminated", "淘汰", "KO"],
+      "victory_keywords": ["胜利", "VICTORY", "WIN", "获胜", "Winner"],
+      "defeat_keywords": ["失败", "DEFEAT", "LOSE", "败北"],
+      "special_events": ["First Blood", "Double Kill", "Triple Kill", "Pentakill", "ACE"]
+    },
+
+    "quality_assessment": {
+      "enabled": true,
+      "sharpness_weight": 0.4,
+      "contrast_weight": 0.4,
+      "brightness_weight": 0.2,
+      "min_quality_score": 0.3
+    },
+
+    "motion_analysis": {
+      "enabled": true,
+      "sampling_rate": 5,
+      "optical_flow": true,
+      "motion_threshold": {
+        "low": 10.0,
+        "medium": 25.0,
+        "high": 50.0
+      }
+    },
+
+    "audio_analysis": {
+      "enabled": false,
+      "energy_detection": true,
+      "speech_detection": false,
+      "music_sync": false
+    },
+
+    "smart_extraction": {
+      "enabled": true,
+      "execution_mode": "sequential",
+
+      "smolvlm": {
+        "enabled": true,
+        "model_id": "HuggingFaceTB/SmolVLM2-2.2B-Instruct",
+        "quantization": "fp16",
+        "max_frames": 16,
+        "frame_interval": 1.0,
+        "sampling_strategy": "adaptive",
+        "default_queries": [
+          "找出视频中的精彩时刻",
+          "识别关键转折点和高光"
+        ]
+      },
+
+      "funclip": {
+        "enabled": true,
+        "asr_model": "paraformer-large",
+        "asr_language": "auto",
+        "llm_mode": "api",
+        "llm_api_url": "http://localhost:11434/api/generate",
+        "llm_api_model": "qwen2.5:7b",
+        "llm_local_model": "qwen2.5:3b",
+        "chunk_length_s": 30,
+        "timestamp_granularity": "segment"
+      },
+
+      "fusion": {
+        "enabled": true,
+        "smolvlm_weight": 0.6,
+        "funclip_weight": 0.4,
+        "overlap_threshold": 0.5,
+        "min_confidence": 0.6,
+        "merge_adjacent": true,
+        "adjacent_threshold_s": 2.0
+      },
+
+      "vram": {
+        "limit_mb": 7500,
+        "auto_detect": true,
+        "fallback_to_cpu": true
+      }
+    }
+  },
+
+  "extraction_presets": {
+    "quick": {
+      "description": "快速提取，适合预览",
+      "min_duration": 2.0,
+      "max_duration": 8.0,
+      "target_duration": 30.0,
+      "max_clips": 5,
+      "quality_threshold": 0.4,
+      "motion_preference": "medium"
+    },
+
+    "balanced": {
+      "description": "平衡提取，适合大多数情况",
+      "min_duration": 3.0,
+      "max_duration": 12.0,
+      "target_duration": 60.0,
+      "max_clips": 8,
+      "quality_threshold": 0.5,
+      "motion_preference": "medium"
+    },
+
+    "high_quality": {
+      "description": "高质量提取，适合专业制作",
+      "min_duration": 5.0,
+      "max_duration": 15.0,
+      "target_duration": 90.0,
+      "max_clips": 10,
+      "quality_threshold": 0.7,
+      "motion_preference": "high"
+    },
+
+    "gaming": {
+      "description": "游戏视频专用",
+      "min_duration": 2.0,
+      "max_duration": 10.0,
+      "target_duration": 45.0,
+      "max_clips": 6,
+      "quality_threshold": 0.5,
+      "motion_preference": "high",
+      "enable_game_events": true
+    },
+
+    "education": {
+      "description": "教育内容专用",
+      "min_duration": 8.0,
+      "max_duration": 20.0,
+      "target_duration": 120.0,
+      "max_clips": 6,
+      "quality_threshold": 0.6,
+      "motion_preference": "low",
+      "enable_keyword_extraction": true
+    }
+  },
+
+  "domain_mapping": {
+    "history": {
+      "preset": "education",
+      "keywords": ["历史", "朝代", "皇帝", "战争", "古代", "传统"],
+      "motion_preference": "low",
+      "preferred_extractors": ["scene", "keyword"]
+    },
+
+    "gaming": {
+      "preset": "gaming",
+      "keywords": ["击杀", "胜利", "技能", "装备", "英雄"],
+      "motion_preference": "high",
+      "preferred_extractors": ["game", "scene"]
+    },
+
+    "tech": {
+      "preset": "balanced",
+      "keywords": ["科技", "技术", "AI", "算法", "创新"],
+      "motion_preference": "medium",
+      "preferred_extractors": ["scene", "keyword"]
+    },
+
+    "book_review": {
+      "preset": "education",
+      "keywords": ["阅读", "书评", "推荐", "作者", "故事"],
+      "motion_preference": "low",
+      "preferred_extractors": ["scene"]
+    }
+  },
+
+  "performance": {
+    "max_parallel_videos": 2,
+    "frame_resize_width": 320,
+    "frame_resize_height": 180,
+    "enable_gpu_acceleration": false,
+    "memory_limit_mb": 1024,
+    "cache_results": true,
+    "cache_ttl_hours": 24
+  },
+
+  "output": {
+    "save_analysis_results": true,
+    "save_thumbnail_previews": false,
+    "results_format": "json",
+    "include_metadata": true,
+    "export_clips": false,
+    "export_format": "mp4"
+  }
+}

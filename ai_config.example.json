@@ -1,0 +1,160 @@
+{
+  "providers": {
+    "openai": {
+      "api_key": "YOUR_OPENAI_API_KEY",
+      "model": "gpt-4",
+      "max_tokens": 2000,
+      "temperature": 0.7,
+      "base_url": "https://api.openai.com/v1"
+    },
+    "anthropic": {
+      "api_key": "YOUR_ANTHROPIC_API_KEY",
+      "model": "claude-3.7-sonnet-20250218",
+      "max_tokens": 2000,
+      "temperature": 0.7
+    },
+    "gemini": {
+      "api_key": "YOUR_GEMINI_API_KEY",
+      "model": "gemini-2.5-flash-preview-05-20",
+      "max_tokens": 2000,
+      "temperature": 0.7,
+      "base_url": "https://generativelanguage.googleapis.com/v1beta"
+    },
+    "stable_diffusion": {
+      "api_key": "YOUR_STABILITY_API_KEY",
+      "base_url": "https://api.stability.ai/v1/generation",
+      "engine": "stable-diffusion-xl-1024-v1-0",
+      "default_steps": 30,
+      "default_cfg_scale": 7
+    },
+    "did": {
+      "api_key": "YOUR_DID_API_KEY",
+      "service": "did",
+      "base_url": "https://api.d-id.com",
+      "default_presenter": "noelle"
+    },
+    "heygen": {
+      "api_key": "YOUR_HEYGEN_API_KEY",
+      "service": "heygen",
+      "base_url": "https://api.heygen.com/v1"
+    },
+    "imagen4": {
+      "api_key": "YOUR_GOOGLE_CLOUD_API_KEY",
+      "project_id": "YOUR_GOOGLE_CLOUD_PROJECT_ID",
+      "model": "imagen-3.0-generate-001",
+      "base_url": "https://aiplatform.googleapis.com/v1",
+      "region": "us-central1",
+      "default_size": "1024x1024",
+      "safety_filter": "strict"
+    },
+    "jimeng": {
+      "api_key": "YOUR_JIMENG_API_KEY",
+      "api_secret": "YOUR_JIMENG_API_SECRET",
+      "base_url": "https://jimeng.jianying.com/v1",
+      "model": "jimeng-v2",
+      "default_size": "1024x1024",
+      "default_style": "realistic"
+    }
+  },
+  "default_provider": {
+    "script": "openai",
+    "image": "jimeng",
+    "image_fallback": ["stable_diffusion", "imagen4"],
+    "avatar": "did",
+    "analysis": "anthropic"
+  },
+  "content_templates": {
+    "book_review": {
+      "script_structure": [
+        { "section": "hook", "duration_percent": 8, "description": "吸引人的开头，提出问题或展示亮点" },
+        { "section": "introduction", "duration_percent": 15, "description": "介绍书籍基本信息、作者背景" },
+        { "section": "main_content", "duration_percent": 65, "description": "核心内容解读、精彩片段分享、个人感悟" },
+        { "section": "conclusion", "duration_percent": 12, "description": "总结推荐、行动号召" }
+      ],
+      "image_prompts_template": [
+        "书籍封面高清图，专业摄影",
+        "作者肖像或相关历史背景",
+        "书中描述的关键场景，艺术风格",
+        "主题相关的象征性图像"
+      ]
+    },
+    "tech_review": {
+      "script_structure": [
+        { "section": "hook", "duration_percent": 10, "description": "技术亮点或问题引入" },
+        { "section": "overview", "duration_percent": 20, "description": "技术概述和背景" },
+        { "section": "deep_dive", "duration_percent": 55, "description": "技术细节分析和实际应用" },
+        { "section": "wrap_up", "duration_percent": 15, "description": "总结和未来展望" }
+      ],
+      "image_prompts_template": [
+        "科技产品高清渲染图",
+        "技术架构示意图，现代科技风格",
+        "数据可视化图表",
+        "未来科技概念图"
+      ]
+    },
+    "gaming": {
+      "script_structure": [
+        { "section": "hook", "duration_percent": 12, "description": "精彩游戏片段或亮点展示" },
+        { "section": "gameplay", "duration_percent": 50, "description": "游戏玩法介绍和实战演示" },
+        { "section": "analysis", "duration_percent": 25, "description": "游戏分析和评价" },
+        { "section": "recommendation", "duration_percent": 13, "description": "推荐建议和互动" }
+      ],
+      "image_prompts_template": [
+        "游戏主角高清渲染图",
+        "游戏场景截图，电影质感",
+        "游戏UI界面设计",
+        "游戏logo和宣传图"
+      ]
+    }
+  },
+  "style_presets": {
+    "image_styles": {
+      "realistic": {
+        "positive_prompt_suffix": "photorealistic, high quality, detailed, 8k resolution, professional photography",
+        "negative_prompt": "blurry, low quality, distorted, ugly, amateur, pixelated"
+      },
+      "artistic": {
+        "positive_prompt_suffix": "artistic, creative, beautiful composition, masterpiece, digital art, trending on artstation",
+        "negative_prompt": "photograph, realistic, blurry, low quality, amateur"
+      },
+      "cartoon": {
+        "positive_prompt_suffix": "cartoon style, animated, colorful, cute, cel shading, vibrant colors",
+        "negative_prompt": "realistic, photographic, dark, gritty, low quality"
+      },
+      "vintage": {
+        "positive_prompt_suffix": "vintage style, retro, classic, film photography, nostalgic, sepia tones",
+        "negative_prompt": "modern, digital, neon, futuristic, low quality"
+      },
+      "cyberpunk": {
+        "positive_prompt_suffix": "cyberpunk style, neon lights, futuristic, digital art, sci-fi, high tech",
+        "negative_prompt": "natural, organic, vintage, low quality, blurry"
+      }
+    },
+    "script_styles": {
+      "casual": { "tone": "轻松随意，朋友间聊天的感觉", "vocabulary": "通俗易懂，适当使用网络用语", "structure": "相对自由，允许题外话" },
+      "professional": { "tone": "专业严谨，知识性强", "vocabulary": "准确专业，逻辑清晰", "structure": "严格的逻辑结构，层次分明" },
+      "entertaining": { "tone": "幽默风趣，娱乐性强", "vocabulary": "生动有趣，富有表现力", "structure": "注重节奏感，频繁的小高潮" }
+    }
+  },
+  "generation_limits": {
+    "max_images_per_batch": 10,
+    "max_script_length": 3000,
+    "rate_limit_delay": 1.0,
+    "retry_attempts": 3,
+    "timeout_seconds": 300
+  },
+  "output_settings": {
+    "save_directory": "generated_content",
+    "image_format": "png",
+    "video_format": "mp4",
+    "preserve_originals": true,
+    "auto_backup": true
+  },
+  "quality_control": {
+    "script_min_length": 100,
+    "script_max_length": 5000,
+    "image_min_resolution": [512, 512],
+    "content_filter": true,
+    "auto_enhance_prompts": true
+  }
+}

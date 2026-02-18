@@ -1,0 +1,522 @@
+{% extends "base.html" %}
+
+{% block title %}项目管理 - 智能视频生成系统{% endblock %}
+
+{% block content %}
+<!-- 页面头部 -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-2 fade-in-left">
+            <i class="fas fa-folder me-2 text-primary"></i>项目管理
+        </h2>
+        <p class="text-muted mb-0 fade-in-left" style="animation-delay: 0.1s;">管理您的视频创作项目</p>
+    </div>
+    <a href="{{ url_for('create_project') }}" class="btn btn-primary btn-lg shadow-lg hover-lift fade-in-right">
+        <i class="fas fa-plus me-2"></i>新建项目
+    </a>
+</div>
+
+<!-- 筛选器卡片 -->
+<div class="card shadow-soft border-0 mb-4 fade-in-up">
+    <div class="card-header bg-gradient text-white border-0">
+        <h5 class="mb-0">
+            <i class="fas fa-filter me-2"></i>筛选与搜索
+        </h5>
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-lg-3 col-md-6">
+                <label for="filter_domain" class="form-label fw-semibold">
+                    <i class="fas fa-tags me-1 text-primary"></i>按领域筛选
+                </label>
+                <select class="form-select" id="filter_domain">
+                    <option value="">全部领域</option>
+                    {% for domain_key, domain_desc in domains.items() %}
+                    <option value="{{ domain_key }}">{{ domain_desc }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-lg-3 col-md-6">
+                <label for="filter_status" class="form-label fw-semibold">
+                    <i class="fas fa-traffic-light me-1 text-primary"></i>按状态筛选
+                </label>
+                <select class="form-select" id="filter_status">
+                    <option value="">全部状态</option>
+                    <option value="created">已创建</option>
+                    <option value="processing">处理中</option>
+                    <option value="completed">已完成</option>
+                    <option value="error">失败</option>
+                </select>
+            </div>
+            <div class="col-lg-4 col-md-8">
+                <label for="search_name" class="form-label fw-semibold">
+                    <i class="fas fa-search me-1 text-primary"></i>搜索项目
+                </label>
+                <input type="text" class="form-control" id="search_name" placeholder="输入项目名称...">
+            </div>
+            <div class="col-lg-2 col-md-4">
+                <label class="form-label">&nbsp;</label>
+                <div class="d-grid gap-2">
+                    <button class="btn btn-primary" id="apply_filter">
+                        <i class="fas fa-search me-1"></i>筛选
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="mt-3">
+            <button class="btn btn-outline-secondary btn-sm" id="clear_filter">
+                <i class="fas fa-times me-1"></i>清除筛选
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 项目统计概览 -->
+<div class="row mb-4">
+    <div class="col-lg-3 col-md-6 mb-3">
+        <div class="card border-0 shadow-soft h-100 bg-primary text-white hover-lift fade-in-up"
+             style="animation-delay: 0.1s;">
+            <div class="card-body text-center">
+                <i class="fas fa-folder-open fa-2x mb-3 opacity-75"></i>
+                <h3 class="mb-1">{{ projects|length }}</h3>
+                <p class="mb-0 opacity-90">总项目数</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-3">
+        <div class="card border-0 shadow-soft h-100 bg-warning text-white hover-lift fade-in-up"
+             style="animation-delay: 0.2s;">
+            <div class="card-body text-center">
+                <i class="fas fa-clock fa-2x mb-3 opacity-75"></i>
+                <h3 class="mb-1">{{ projects|selectattr('status', 'equalto', 'processing')|list|length }}</h3>
+                <p class="mb-0 opacity-90">处理中</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-3">
+        <div class="card border-0 shadow-soft h-100 bg-success text-white hover-lift fade-in-up"
+             style="animation-delay: 0.3s;">
+            <div class="card-body text-center">
+                <i class="fas fa-check-circle fa-2x mb-3 opacity-75"></i>
+                <h3 class="mb-1">{{ projects|selectattr('status', 'equalto', 'completed')|list|length }}</h3>
+                <p class="mb-0 opacity-90">已完成</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-3">
+        <div class="card border-0 shadow-soft h-100 bg-danger text-white hover-lift fade-in-up"
+             style="animation-delay: 0.4s;">
+            <div class="card-body text-center">
+                <i class="fas fa-exclamation-triangle fa-2x mb-3 opacity-75"></i>
+                <h3 class="mb-1">{{ projects|selectattr('status', 'equalto', 'error')|list|length }}</h3>
+                <p class="mb-0 opacity-90">失败</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 项目列表 -->
+<div class="row" id="projects_container">
+    {% for project in projects %}
+    <div class="col-xl-4 col-lg-6 mb-4 project-card fade-in-up"
+         data-domain="{{ project.domain }}"
+         data-status="{{ project.status }}"
+         data-name="{{ project.name.lower() }}"
+         style="animation-delay: {{ loop.index0 * 0.1 }}s;">
+        <div class="card h-100 shadow-soft border-0 hover-lift project-item">
+            <!-- 卡片头部 -->
+            <div class="card-header border-0 d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 text-truncate fw-bold">{{ project.name }}</h6>
+                <span class="badge rounded-pill
+                    {% if project.status == 'completed' %}bg-success
+                    {% elif project.status == 'processing' %}bg-warning
+                    {% elif project.status == 'error' %}bg-danger
+                    {% else %}bg-secondary{% endif %} px-3">
+                    {% if project.status == 'created' %}已创建
+                    {% elif project.status == 'processing' %}处理中
+                    {% elif project.status == 'completed' %}已完成
+                    {% elif project.status == 'error' %}失败
+                    {% else %}{{ project.status }}{% endif %}
+                </span>
+            </div>
+
+            <div class="card-body">
+                <!-- 项目信息 -->
+                <div class="mb-3">
+                    <div class="d-flex align-items-center mb-2">
+                        <i class="fas fa-tag me-2 text-primary"></i>
+                        <span class="badge bg-primary bg-opacity-10 text-primary">{{ project.domain }}</span>
+                    </div>
+
+                    {% if project.description %}
+                    <p class="card-text text-muted small mb-2">
+                        {{ project.description[:80] }}{% if project.description|length > 80 %}...{% endif %}
+                    </p>
+                    {% endif %}
+
+                    <div class="d-flex justify-content-between text-muted small">
+                        <span>
+                            <i class="fas fa-calendar-plus me-1"></i>
+                            {{ project.created_at[:10] }}
+                        </span>
+                        <span>
+                            <i class="fas fa-clock me-1"></i>
+                            {{ project.updated_at[11:16] }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 进度条（仅在处理中时显示） -->
+                {% if project.status == 'processing' %}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <small class="text-muted">处理进度</small>
+                        <small class="text-muted" id="progress_text_{{ project.id }}">准备中...</small>
+                    </div>
+                    <div class="progress" style="height: 6px;">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated bg-warning"
+                             id="progress_{{ project.id }}"
+                             style="width: 0%"></div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- 项目文件统计 -->
+                <div class="row g-2 mb-3">
+                    <div class="col-4">
+                        <div class="text-center p-2 bg-light rounded">
+                            <i class="fas fa-file-text text-primary"></i>
+                            <div class="small mt-1">脚本</div>
+                            <div class="fw-bold small">{{ '1' if project.files.script else '0' }}</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="text-center p-2 bg-light rounded">
+                            <i class="fas fa-images text-success"></i>
+                            <div class="small mt-1">图片</div>
+                            <div class="fw-bold small">{{ project.files.images|length if project.files.images else '0'
+                                }}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="text-center p-2 bg-light rounded">
+                            <i class="fas fa-video text-warning"></i>
+                            <div class="small mt-1">输出</div>
+                            <div class="fw-bold small">{{ project.outputs|length if project.outputs else '0' }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 卡片底部操作 -->
+            <div class="card-footer bg-transparent border-0 pt-0">
+                <div class="d-grid gap-2">
+                    <div class="btn-group" role="group">
+                        <a href="{{ url_for('project_detail', project_id=project.id) }}"
+                           class="btn btn-outline-primary">
+                            <i class="fas fa-eye me-1"></i>查看
+                        </a>
+
+                        {% if project.status == 'completed' and project.outputs %}
+                        <div class="btn-group" role="group">
+                            <button type="button" class="btn btn-outline-success dropdown-toggle"
+                                    data-bs-toggle="dropdown">
+                                <i class="fas fa-download me-1"></i>下载
+                            </button>
+                            <ul class="dropdown-menu">
+                                {% for output in project.outputs %}
+                                <li>
+                                    <a class="dropdown-item"
+                                       href="/api/projects/{{ project.id }}/download/{{ output.type }}/{{ output.filename }}">
+                                        <i class="fas fa-file-{{ 'video' if output.type == 'video' else 'audio' if output.type == 'audio' else 'text' }} me-2"></i>
+                                        {{ output.filename }}
+                                    </a>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        {% endif %}
+
+                        <a href="{{ url_for('intelligent_materials_for_project', project_id=project.id) }}"
+                           class="btn btn-outline-info">
+                            <i class="fas fa-robot me-1"></i>智能素材
+                        </a>
+                    </div>
+
+                    <button class="btn btn-outline-danger btn-sm" onclick="deleteProject('{{ project.id }}')">
+                        <i class="fas fa-trash me-1"></i>删除项目
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if not projects %}
+<div class="text-center py-5 fade-in-up">
+    <div class="mb-4">
+        <i class="fas fa-folder-open fa-4x text-muted opacity-50"></i>
+    </div>
+    <h4 class="text-muted mb-3">暂无项目</h4>
+    <p class="text-muted mb-4">点击"新建项目"开始创建你的第一个视频项目</p>
+    <a href="{{ url_for('create_project') }}" class="btn btn-primary btn-lg shadow-lg">
+        <i class="fas fa-plus me-2"></i>新建项目
+    </a>
+</div>
+{% endif %}
+
+<!-- 项目操作模态框 -->
+<div class="modal fade" id="projectActionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">项目操作</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p id="modal-message">确定要执行此操作吗？</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-danger" id="confirm-action">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<style>
+    .project-item {
+        transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        border-radius: 1rem;
+    }
+
+    .project-item:hover {
+        transform: translateY(-8px);
+        box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+    }
+
+    .project-card {
+        transition: opacity 0.3s ease;
+    }
+
+    .project-card.hidden {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .progress {
+        background-color: rgba(0,0,0,0.05);
+        border-radius: 10px;
+    }
+
+    .badge {
+        font-weight: 600;
+    }
+
+    .card-header {
+        background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%);
+    }
+
+    .bg-primary.bg-opacity-10 {
+        background-color: rgba(var(--bs-primary-rgb), 0.1) !important;
+    }
+
+    /* 项目卡片按钮组优化 */
+    .project-item .btn-group .btn {
+        min-width: 85px; /* 设置按钮最小宽度 */
+        white-space: nowrap; /* 防止文字换行 */
+        padding: 0.375rem 0.5rem; /* 调整内边距 */
+        font-size: 0.875rem; /* 统一字体大小 */
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* 智能素材按钮特殊处理 */
+    .project-item .btn-group .btn:last-child {
+        min-width: 100px; /* 智能素材按钮稍宽一些 */
+    }
+
+    /* 确保按钮组整体布局 */
+    .project-item .btn-group {
+        width: 100%;
+        display: flex;
+    }
+
+    .project-item .btn-group .btn {
+        flex: 1; /* 平均分配宽度 */
+    }
+
+    /* 单独的删除按钮 */
+    .project-item .btn-outline-danger {
+        white-space: nowrap;
+        padding: 0.375rem 0.75rem;
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // 项目筛选功能
+        document.getElementById('apply_filter').addEventListener('click', function() {
+            const domain = document.getElementById('filter_domain').value;
+            const status = document.getElementById('filter_status').value;
+            const name = document.getElementById('search_name').value.toLowerCase();
+
+            const cards = document.querySelectorAll('.project-card');
+            let visibleCount = 0;
+
+            cards.forEach(card => {
+                const cardDomain = card.dataset.domain;
+                const cardStatus = card.dataset.status;
+                const cardName = card.dataset.name;
+
+                const domainMatch = !domain || cardDomain === domain;
+                const statusMatch = !status || cardStatus === status;
+                const nameMatch = !name || cardName.includes(name);
+
+                if (domainMatch && statusMatch && nameMatch) {
+                    card.style.display = 'block';
+                    card.classList.remove('hidden');
+                    visibleCount++;
+                } else {
+                    card.classList.add('hidden');
+                    setTimeout(() => {
+                        if (card.classList.contains('hidden')) {
+                            card.style.display = 'none';
+                        }
+                    }, 300);
+                }
+            });
+
+            // 显示筛选结果提示
+            showFilterResult(visibleCount, cards.length);
+        });
+
+        document.getElementById('clear_filter').addEventListener('click', function() {
+            document.getElementById('filter_domain').value = '';
+            document.getElementById('filter_status').value = '';
+            document.getElementById('search_name').value = '';
+
+            document.querySelectorAll('.project-card').forEach(card => {
+                card.style.display = 'block';
+                card.classList.remove('hidden');
+            });
+
+            showToast('筛选已清除', '显示所有项目', 'info');
+        });
+
+        // 实时搜索
+        document.getElementById('search_name').addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            if (searchTerm.length > 0) {
+                // 延迟搜索，提升用户体验
+                clearTimeout(this.searchTimeout);
+                this.searchTimeout = setTimeout(() => {
+                    document.getElementById('apply_filter').click();
+                }, 300);
+            }
+        });
+    });
+
+    // 删除项目功能增强
+    function deleteProject(projectId) {
+        const modal = new bootstrap.Modal(document.getElementById('projectActionModal'));
+        document.getElementById('modal-message').textContent = '确定要删除这个项目吗？此操作不可恢复。';
+
+        document.getElementById('confirm-action').onclick = function() {
+            performDeleteProject(projectId);
+            modal.hide();
+        };
+
+        modal.show();
+    }
+
+    function performDeleteProject(projectId) {
+        const projectCard = document.querySelector(`[data-project-id="${projectId}"]`);
+
+        // 添加删除动画
+        if (projectCard) {
+            projectCard.style.transition = 'all 0.5s ease';
+            projectCard.style.transform = 'scale(0.8)';
+            projectCard.style.opacity = '0';
+        }
+
+        fetch(`/api/projects/${projectId}`, {
+            method: 'DELETE'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                setTimeout(() => {
+                    if (projectCard) {
+                        projectCard.remove();
+                    }
+                    showEnhancedToast('删除成功', '项目已删除', 'success');
+
+                    // 检查是否还有项目
+                    const remainingProjects = document.querySelectorAll('.project-card').length;
+                    if (remainingProjects === 0) {
+                        location.reload();
+                    }
+                }, 500);
+            } else {
+                // 恢复卡片样式
+                if (projectCard) {
+                    projectCard.style.transform = '';
+                    projectCard.style.opacity = '';
+                }
+                showEnhancedToast('删除失败', data.error, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('删除项目失败:', error);
+            if (projectCard) {
+                projectCard.style.transform = '';
+                projectCard.style.opacity = '';
+            }
+            showEnhancedToast('删除失败', '网络错误，请重试', 'error');
+        });
+    }
+
+    function showFilterResult(visible, total) {
+        const message = visible === total ?
+            `显示所有 ${total} 个项目` :
+            `筛选显示 ${visible} / ${total} 个项目`;
+
+        showEnhancedToast('筛选结果', message, 'info', 3000);
+    }
+
+    // Socket.IO 实时更新处理中项目的进度
+    if (typeof io !== 'undefined') {
+        const socket = io();
+
+        socket.on('progress_update', function(data) {
+            const progressBar = document.getElementById('progress_' + data.project_id);
+            const progressText = document.getElementById('progress_text_' + data.project_id);
+
+            if (progressBar && progressText) {
+                progressBar.style.width = data.status.progress + '%';
+                progressText.textContent = data.status.message;
+            }
+        });
+
+        socket.on('generation_complete', function(data) {
+            showEnhancedToast('生成完成', `项目 ${data.project_name} 已完成`, 'success');
+            setTimeout(() => {
+                location.reload();
+            }, 2000);
+        });
+
+        socket.on('generation_error', function(data) {
+            showEnhancedToast('生成失败', `项目 ${data.project_name} 生成失败`, 'error');
+            setTimeout(() => {
+                location.reload();
+            }, 2000);
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}智能视频生成系统{% endblock %}</title>
+
+    <!-- 预加载关键字体 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- 自定义样式 -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+<!-- 导航栏 -->
+<nav class="navbar navbar-expand-lg navbar-dark sticky-top">
+    <div class="container">
+        <a class="navbar-brand hover-scale" href="{{ url_for('index') }}">
+            <i class="fas fa-video me-2"></i>智能视频生成系统
+        </a>
+
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+                aria-controls="navbarNav" aria-expanded="false" aria-label="切换导航">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item">
+                    <a class="nav-link fade-in-left" href="{{ url_for('index') }}">
+                        <i class="fas fa-home me-1"></i>首页
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link fade-in-left" href="{{ url_for('dashboard') }}" style="animation-delay: 0.1s;">
+                        <i class="fas fa-tachometer-alt me-1"></i>仪表盘
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link fade-in-left" href="{{ url_for('projects') }}" style="animation-delay: 0.2s;">
+                        <i class="fas fa-folder me-1"></i>项目管理
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link fade-in-left" href="{{ url_for('intelligent_materials_standalone') }}" style="animation-delay: 0.3s;">
+                        <i class="fas fa-robot me-1"></i>智能素材
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link fade-in-left" href="{{ url_for('trending_page') }}" style="animation-delay: 0.4s;">
+                        <i class="fas fa-fire me-1"></i>热榜话题
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link fade-in-left" href="{{ url_for('settings') }}" style="animation-delay: 0.5s;">
+                        <i class="fas fa-cog me-1"></i>设置
+                    </a>
+                </li>
+            </ul>
+
+            <ul class="navbar-nav">
+                <li class="nav-item">
+                    <a class="nav-link btn btn-outline-light btn-sm ms-2 pulse" href="{{ url_for('create_project') }}">
+                        <i class="fas fa-plus me-1"></i>新建项目
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<!-- 主要内容 -->
+<main class="container mt-4 fade-in-up">
+    <!-- Flash消息 -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="alerts-container mb-4">
+        {% for category, message in messages %}
+        <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show shadow-soft hover-lift"
+             role="alert" style="animation-delay: {{ loop.index0 * 0.1 }}s;">
+            <div class="d-flex align-items-center">
+                {% if category == 'success' %}
+                    <i class="fas fa-check-circle me-2 text-success"></i>
+                {% elif category == 'error' %}
+                    <i class="fas fa-exclamation-triangle me-2 text-danger"></i>
+                {% elif category == 'warning' %}
+                    <i class="fas fa-exclamation-circle me-2 text-warning"></i>
+                {% else %}
+                    <i class="fas fa-info-circle me-2 text-info"></i>
+                {% endif %}
+                <div class="flex-grow-1">{{ message }}</div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="关闭"></button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+</main>
+
+<!-- Footer -->
+<footer class="bg-light mt-5 py-4 fade-in-up" style="animation-delay: 0.5s;">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <p class="text-muted mb-0">
+                    <i class="fas fa-copyright me-1"></i>
+                    2024 智能视频生成系统. 基于Flask和MoviePy构建.
+                </p>
+            </div>
+            <div class="col-md-6 text-md-end">
+                <div class="d-flex justify-content-md-end gap-3 mt-2 mt-md-0">
+                    <a href="#" class="text-muted hover-scale" title="帮助文档">
+                        <i class="fas fa-question-circle"></i>
+                    </a>
+                    <a href="#" class="text-muted hover-scale" title="反馈建议">
+                        <i class="fas fa-comment"></i>
+                    </a>
+                    <a href="#" class="text-muted hover-scale" title="关于我们">
+                        <i class="fas fa-info-circle"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</footer>
+
+<!-- 返回顶部按钮 -->
+<button id="backToTop" class="btn btn-primary position-fixed bottom-0 end-0 m-4 shadow-lg"
+        style="display: none; z-index: 1000; border-radius: 50%; width: 50px; height: 50px;">
+    <i class="fas fa-arrow-up"></i>
+</button>
+
+<!-- jQuery -->
+<script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Socket.IO -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+<!-- 自定义JS -->
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+<!-- 页面增强脚本 -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 返回顶部按钮
+    const backToTopBtn = document.getElementById('backToTop');
+
+    window.addEventListener('scroll', function() {
+        if (window.scrollY > 300) {
+            backToTopBtn.style.display = 'block';
+            backToTopBtn.classList.add('fade-in-up');
+        } else {
+            backToTopBtn.style.display = 'none';
+        }
+    });
+
+    backToTopBtn.addEventListener('click', function() {
+        window.scrollTo({
+            top: 0,
+            behavior: 'smooth'
+        });
+    });
+
+    // 为卡片添加交互动画
+    const cards = document.querySelectorAll('.card');
+    const observer = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('fade-in-up');
+            }
+        });
+    }, {
+        threshold: 0.1,
+        rootMargin: '0px 0px -50px 0px'
+    });
+
+    cards.forEach(function(card) {
+        observer.observe(card);
+    });
+
+    // 为按钮添加波纹效果
+    const buttons = document.querySelectorAll('.btn');
+    buttons.forEach(function(button) {
+        button.addEventListener('click', function(e) {
+            const ripple = document.createElement('span');
+            const rect = this.getBoundingClientRect();
+            const size = Math.max(rect.width, rect.height);
+            const x = e.clientX - rect.left - size / 2;
+            const y = e.clientY - rect.top - size / 2;
+
+            ripple.style.cssText = `
+                position: absolute;
+                width: ${size}px;
+                height: ${size}px;
+                left: ${x}px;
+                top: ${y}px;
+                background: rgba(255, 255, 255, 0.4);
+                border-radius: 50%;
+                transform: scale(0);
+                animation: ripple 0.6s linear;
+                pointer-events: none;
+            `;
+
+            this.appendChild(ripple);
+
+            setTimeout(() => {
+                ripple.remove();
+            }, 600);
+        });
+    });
+
+    // 导航链接高亮
+    const currentPath = window.location.pathname;
+    const navLinks = document.querySelectorAll('.navbar-nav .nav-link');
+    navLinks.forEach(function(link) {
+        if (link.getAttribute('href') === currentPath) {
+            link.classList.add('active');
+        }
+    });
+});
+
+// 添加波纹动画
+const style = document.createElement('style');
+style.textContent = `
+    @keyframes ripple {
+        to {
+            transform: scale(4);
+            opacity: 0;
+        }
+    }
+
+    .btn {
+        position: relative;
+        overflow: hidden;
+    }
+`;
+document.head.appendChild(style);
+</script>
+
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

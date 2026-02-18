@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试创建项目</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h4>测试项目创建</h4>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="/projects/create" id="testForm">
+                        <div class="mb-3">
+                            <label for="name" class="form-label">项目名称 *</label>
+                            <input type="text" class="form-control" id="name" name="name" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="domain" class="form-label">内容领域 *</label>
+                            <select class="form-select" id="domain" name="domain" required>
+                                <option value="">请选择...</option>
+                                <option value="tech">科技</option>
+                                <option value="book_review">书评</option>
+                                <option value="gaming">游戏</option>
+                                <option value="history">历史</option>
+                            </select>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="description" class="form-label">项目描述</label>
+                            <textarea class="form-control" id="description" name="description" rows="3"></textarea>
+                        </div>
+                        
+                        <!-- 隐藏字段 -->
+                        <input type="hidden" name="video_width" value="1920">
+                        <input type="hidden" name="video_height" value="1080">
+                        <input type="hidden" name="fps" value="30">
+                        <input type="hidden" name="effect_intensity" value="medium">
+                        
+                        <button type="submit" class="btn btn-primary" id="submitBtn">
+                            创建项目
+                        </button>
+                        <a href="/projects" class="btn btn-secondary ms-2">返回</a>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('testForm');
+    const submitBtn = document.getElementById('submitBtn');
+    
+    form.addEventListener('submit', function(e) {
+        console.log('🚀 测试表单提交');
+        console.log('表单数据:', new FormData(form));
+        
+        // 显示提交状态
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>提交中...';
+        submitBtn.disabled = true;
+        
+        // 让表单正常提交
+        return true;
+    });
+});
+</script>
+
+</body>
+</html>

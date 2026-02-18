@@ -1,0 +1,63 @@
+{
+  "smart_extraction": {
+    "enabled": true,
+    "enabled_extractors": ["smolvlm", "funclip"],
+    "execution_mode": "sequential",
+
+    "smolvlm": {
+      "enabled": true,
+      "model_id": "HuggingFaceTB/SmolVLM2-2.2B-Instruct",
+      "quantization": "fp16",
+      "max_frames": 16,
+      "frame_interval": 1.0,
+      "batch_size": 1,
+      "enable_flash_attention": true,
+      "device": "auto",
+      "default_queries": [
+        "找出视频中的精彩时刻和关键场景",
+        "识别视频中的重要转折点",
+        "检测视频中的高潮和亮点"
+      ],
+      "cache_embeddings": true
+    },
+
+    "funclip": {
+      "enabled": true,
+      "asr_model": "paraformer-large",
+      "asr_language": "zh",
+      "asr_hotwords": [],
+      "chunk_length_s": 30,
+      "timestamp_granularity": "word",
+      "llm_mode": "api",
+      "llm_api_url": "http://localhost:11434/api/generate",
+      "llm_api_model": "qwen2.5:7b",
+      "llm_local_model": "qwen2.5:3b",
+      "analysis_prompt": "分析以下视频转录文本，找出其中的精彩时刻、重要内容和关键转折点。请以JSON格式返回精彩片段列表。"
+    },
+
+    "fusion": {
+      "enabled": true,
+      "smolvlm_weight": 0.6,
+      "funclip_weight": 0.4,
+      "overlap_threshold": 0.5,
+      "min_confidence": 0.6,
+      "merge_adjacent": true,
+      "adjacent_threshold_s": 2.0
+    },
+
+    "vram": {
+      "limit_mb": 7500,
+      "auto_detect": true,
+      "safety_margin_mb": 256,
+      "allow_cpu_fallback": true,
+      "cpu_thread_count": 4
+    },
+
+    "cache": {
+      "enabled": true,
+      "dir": "cache/smart_extractors",
+      "max_size_mb": 1024,
+      "ttl_hours": 24
+    }
+  }
+}

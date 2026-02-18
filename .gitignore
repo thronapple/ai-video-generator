@@ -1,0 +1,77 @@
+# Environment & Secrets
+.env
+*.pem
+*.key
+
+# API config with real keys
+ai_config.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+.pytest_cache/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Data directories
+audio/
+audio_new/
+bgm/
+cache/
+captcha/
+douban_quotes/
+downloads/
+images/
+images_new/
+logs/
+output/
+output_new/
+projects/
+subtitles/
+text/
+text_new/
+trending_data/
+uploads/
+video/
+generated_content/
+temp/
+
+# Project data
+projects.json
+
+# Media files
+*.mp3
+*.mp4
+*.avi
+*.mov
+*.wav
+*.flac
+*.aac
+*.ogg
+
+# Large model files
+*.pt
+*.pth
+*.bin
+*.onnx
+*.safetensors
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Claude Code
+.claude/
+CLAUDE.md

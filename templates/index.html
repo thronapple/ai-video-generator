@@ -1,0 +1,377 @@
+{% extends "base.html" %}
+
+{% block title %}首页 - 智能视频生成系统{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- 英雄区域 -->
+        <div class="hero-section bg-gradient p-5 rounded mb-5 position-relative overflow-hidden">
+            <!-- 背景装饰元素 -->
+            <div class="position-absolute top-0 start-0 w-100 h-100 opacity-10">
+                <div class="floating" style="position: absolute; top: 10%; left: 10%; animation-delay: 0s;">
+                    <i class="fas fa-video fa-2x text-white"></i>
+                </div>
+                <div class="floating" style="position: absolute; top: 20%; right: 15%; animation-delay: 1s;">
+                    <i class="fas fa-magic fa-2x text-white"></i>
+                </div>
+                <div class="floating" style="position: absolute; bottom: 20%; left: 20%; animation-delay: 2s;">
+                    <i class="fas fa-robot fa-2x text-white"></i>
+                </div>
+                <div class="floating" style="position: absolute; bottom: 15%; right: 10%; animation-delay: 0.5s;">
+                    <i class="fas fa-palette fa-2x text-white"></i>
+                </div>
+            </div>
+
+            <div class="text-center text-white position-relative">
+                <h1 class="display-4 mb-4 fade-in-up">
+                    <i class="fas fa-magic me-3"></i>AI智能视频生成系统
+                </h1>
+                <p class="lead mb-4 fade-in-up" style="animation-delay: 0.2s;">
+                    轻松将文本和图片转换为精美的短视频，支持多种领域和风格自定义<br>
+                    <span class="d-inline-block mt-2 fw-semibold">让创意触手可及，让视频制作更简单</span>
+                </p>
+                <div class="d-flex justify-content-center gap-3 flex-wrap fade-in-up" style="animation-delay: 0.4s;">
+                    <a href="{{ url_for('create_project') }}" class="btn btn-light btn-lg shadow-lg hover-lift">
+                        <i class="fas fa-plus me-2"></i>开始创建
+                        <span class="badge bg-warning ms-2">免费</span>
+                    </a>
+                    <a href="{{ url_for('projects') }}" class="btn btn-outline-light btn-lg glass-effect hover-lift">
+                        <i class="fas fa-folder me-2"></i>查看项目
+                    </a>
+                    <button class="btn btn-outline-light btn-lg glass-effect hover-lift" data-bs-toggle="modal" data-bs-target="#demoModal">
+                        <i class="fas fa-play me-2"></i>观看演示
+                    </button>
+                </div>
+
+                <!-- 统计数字 -->
+                <div class="row mt-5 fade-in-up" style="animation-delay: 0.6s;">
+                    <div class="col-md-4">
+                        <div class="glass-effect rounded-3 p-3 text-center hover-scale">
+                            <h3 class="text-white mb-0 fw-bold">1000+</h3>
+                            <small class="text-white">视频已生成</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="glass-effect rounded-3 p-3 text-center hover-scale">
+                            <h3 class="text-white mb-0 fw-bold">6+</h3>
+                            <small class="text-white">支持领域</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="glass-effect rounded-3 p-3 text-center hover-scale">
+                            <h3 class="text-white mb-0 fw-bold">99%</h3>
+                            <small class="text-white">用户满意度</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 功能特色 -->
+<div class="row mb-5">
+    <div class="col-12">
+        <div class="text-center mb-5">
+            <h2 class="h1 mb-3 fade-in-up">
+                <i class="fas fa-star me-2 text-primary"></i>核心功能
+            </h2>
+            <p class="lead fade-in-up" style="animation-delay: 0.1s;">
+                强大的AI技术驱动，为您提供专业级视频制作体验
+            </p>
+        </div>
+    </div>
+
+    <div class="col-lg-4 col-md-6 mb-4">
+        <div class="card h-100 feature-card border-0 shadow-soft fade-in-up" style="animation-delay: 0.2s;">
+            <div class="card-body text-center p-4">
+                <div class="feature-icon mb-3">
+                    <div class="bg-gradient rounded-circle d-inline-flex align-items-center justify-content-center"
+                         style="width: 80px; height: 80px;">
+                        <i class="fas fa-robot fa-2x text-white"></i>
+                    </div>
+                </div>
+                <h5 class="card-title text-primary fw-bold">AI智能分析</h5>
+                <p class="card-text">
+                    自动分析文本内容，智能识别领域类型，为不同类型内容提供最适合的视觉效果和配色方案。
+                </p>
+                <div class="mt-auto">
+                    <span class="badge bg-primary">智能算法</span>
+                    <span class="badge bg-success">自动识别</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4 col-md-6 mb-4">
+        <div class="card h-100 feature-card border-0 shadow-soft fade-in-up" style="animation-delay: 0.4s;">
+            <div class="card-body text-center p-4">
+                <div class="feature-icon mb-3">
+                    <div class="bg-gradient rounded-circle d-inline-flex align-items-center justify-content-center"
+                         style="width: 80px; height: 80px;">
+                        <i class="fas fa-palette fa-2x text-white"></i>
+                    </div>
+                </div>
+                <h5 class="card-title text-primary fw-bold">多样化特效</h5>
+                <p class="card-text">
+                    内置丰富的视频特效库，支持转场动画、文字特效、背景音乐，让你的视频更加生动有趣。
+                </p>
+                <div class="mt-auto">
+                    <span class="badge bg-warning">丰富特效</span>
+                    <span class="badge bg-info">专业品质</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4 col-md-6 mb-4">
+        <div class="card h-100 feature-card border-0 shadow-soft fade-in-up" style="animation-delay: 0.6s;">
+            <div class="card-body text-center p-4">
+                <div class="feature-icon mb-3">
+                    <div class="bg-gradient rounded-circle d-inline-flex align-items-center justify-content-center"
+                         style="width: 80px; height: 80px;">
+                        <i class="fas fa-clock fa-2x text-white"></i>
+                    </div>
+                </div>
+                <h5 class="card-title text-primary fw-bold">快速生成</h5>
+                <p class="card-text">
+                    高效的处理流程，支持实时进度跟踪，从上传文件到生成视频，整个过程清晰可见。
+                </p>
+                <div class="mt-auto">
+                    <span class="badge bg-danger">秒级响应</span>
+                    <span class="badge bg-secondary">实时跟踪</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 工作流程 -->
+<div class="row mb-5">
+    <div class="col-12">
+        <div class="text-center mb-5">
+            <h2 class="h1 mb-3 fade-in-up">
+                <i class="fas fa-cogs me-2 text-primary"></i>制作流程
+            </h2>
+            <p class="lead fade-in-up" style="animation-delay: 0.1s;">
+                简单三步，轻松制作专业视频
+            </p>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-4">
+        <div class="text-center fade-in-left" style="animation-delay: 0.2s;">
+            <div class="position-relative mb-4">
+                <div class="bg-gradient rounded-circle d-inline-flex align-items-center justify-content-center shadow-lg"
+                     style="width: 100px; height: 100px;">
+                    <span class="h2 text-white mb-0">1</span>
+                </div>
+                <div class="position-absolute top-50 start-100 translate-middle-y d-none d-md-block">
+                    <i class="fas fa-arrow-right fa-2x text-primary"></i>
+                </div>
+            </div>
+            <h4 class="text-primary fw-bold">上传素材</h4>
+            <p>上传您的脚本文件和图片素材，系统支持多种格式，操作简单快捷。</p>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-4">
+        <div class="text-center fade-in-up" style="animation-delay: 0.4s;">
+            <div class="position-relative mb-4">
+                <div class="bg-gradient rounded-circle d-inline-flex align-items-center justify-content-center shadow-lg"
+                     style="width: 100px; height: 100px;">
+                    <span class="h2 text-white mb-0">2</span>
+                </div>
+                <div class="position-absolute top-50 start-100 translate-middle-y d-none d-md-block">
+                    <i class="fas fa-arrow-right fa-2x text-primary"></i>
+                </div>
+            </div>
+            <h4 class="text-primary fw-bold">AI处理</h4>
+            <p>AI智能分析内容特征，自动匹配最佳视觉风格和特效组合。</p>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-4">
+        <div class="text-center fade-in-right" style="animation-delay: 0.6s;">
+            <div class="position-relative mb-4">
+                <div class="bg-gradient rounded-circle d-inline-flex align-items-center justify-content-center shadow-lg"
+                     style="width: 100px; height: 100px;">
+                    <span class="h2 text-white mb-0">3</span>
+                </div>
+            </div>
+            <h4 class="text-primary fw-bold">导出视频</h4>
+            <p>几分钟内完成渲染，高质量视频一键下载，随时分享。</p>
+        </div>
+    </div>
+</div>
+
+<!-- 支持的内容领域 -->
+<div class="row mt-5">
+    <div class="col-12">
+        <div class="text-center mb-5">
+            <h2 class="h1 mb-3 fade-in-up">
+                <i class="fas fa-tags me-2 text-primary"></i>支持领域
+            </h2>
+            <p class="lead fade-in-up" style="animation-delay: 0.1s;">
+                覆盖多个热门内容领域，满足不同创作需求
+            </p>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-lg-2 col-md-3 col-sm-4 col-6">
+                <div class="domain-badge fade-in-up" style="animation-delay: 0.1s;">
+                    <i class="fas fa-book"></i>
+                    <span>书评</span>
+                </div>
+            </div>
+            <div class="col-lg-2 col-md-3 col-sm-4 col-6">
+                <div class="domain-badge fade-in-up" style="animation-delay: 0.2s;">
+                    <i class="fas fa-landmark"></i>
+                    <span>历史</span>
+                </div>
+            </div>
+            <div class="col-lg-2 col-md-3 col-sm-4 col-6">
+                <div class="domain-badge fade-in-up" style="animation-delay: 0.3s;">
+                    <i class="fas fa-gamepad"></i>
+                    <span>游戏</span>
+                </div>
+            </div>
+            <div class="col-lg-2 col-md-3 col-sm-4 col-6">
+                <div class="domain-badge fade-in-up" style="animation-delay: 0.4s;">
+                    <i class="fas fa-laptop-code"></i>
+                    <span>科技</span>
+                </div>
+            </div>
+            <div class="col-lg-2 col-md-3 col-sm-4 col-6">
+                <div class="domain-badge fade-in-up" style="animation-delay: 0.5s;">
+                    <i class="fas fa-graduation-cap"></i>
+                    <span>教育</span>
+                </div>
+            </div>
+            <div class="col-lg-2 col-md-3 col-sm-4 col-6">
+                <div class="domain-badge fade-in-up" style="animation-delay: 0.6s;">
+                    <i class="fas fa-utensils"></i>
+                    <span>美食</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 用户评价 -->
+<div class="row mt-5 mb-5">
+    <div class="col-12">
+        <div class="text-center mb-5">
+            <h2 class="h1 mb-3 fade-in-up">
+                <i class="fas fa-heart me-2 text-primary"></i>用户评价
+            </h2>
+            <p class="lead fade-in-up" style="animation-delay: 0.1s;">
+                听听用户们的真实体验
+            </p>
+        </div>
+
+        <div class="row">
+            <div class="col-md-4 mb-4">
+                <div class="card border-0 shadow-soft h-100 fade-in-left" style="animation-delay: 0.2s;">
+                    <div class="card-body p-4">
+                        <div class="d-flex mb-3">
+                            {% for i in range(5) %}
+                            <i class="fas fa-star text-warning"></i>
+                            {% endfor %}
+                        </div>
+                        <p class="card-text mb-3">
+                            "使用起来非常简单，AI自动配色和特效选择很智能，生成的视频质量超出预期！"
+                        </p>
+                        <div class="d-flex align-items-center">
+                            <div class="bg-gradient rounded-circle d-inline-flex align-items-center justify-content-center me-3"
+                                 style="width: 40px; height: 40px;">
+                                <i class="fas fa-user text-white"></i>
+                            </div>
+                            <div>
+                                <h6 class="mb-0">张小明</h6>
+                                <small class="text-muted">内容创作者</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4 mb-4">
+                <div class="card border-0 shadow-soft h-100 fade-in-up" style="animation-delay: 0.4s;">
+                    <div class="card-body p-4">
+                        <div class="d-flex mb-3">
+                            {% for i in range(5) %}
+                            <i class="fas fa-star text-warning"></i>
+                            {% endfor %}
+                        </div>
+                        <p class="card-text mb-3">
+                            "界面设计很精美，操作流程很清晰，特别是实时进度显示让人很安心。"
+                        </p>
+                        <div class="d-flex align-items-center">
+                            <div class="bg-gradient rounded-circle d-inline-flex align-items-center justify-content-center me-3"
+                                 style="width: 40px; height: 40px;">
+                                <i class="fas fa-user text-white"></i>
+                            </div>
+                            <div>
+                                <h6 class="mb-0">李小红</h6>
+                                <small class="text-muted">自媒体博主</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4 mb-4">
+                <div class="card border-0 shadow-soft h-100 fade-in-right" style="animation-delay: 0.6s;">
+                    <div class="card-body p-4">
+                        <div class="d-flex mb-3">
+                            {% for i in range(5) %}
+                            <i class="fas fa-star text-warning"></i>
+                            {% endfor %}
+                        </div>
+                        <p class="card-text mb-3">
+                            "支持的领域很全面，每个领域的风格都很专业，大大提高了我的工作效率。"
+                        </p>
+                        <div class="d-flex align-items-center">
+                            <div class="bg-gradient rounded-circle d-inline-flex align-items-center justify-content-center me-3"
+                                 style="width: 40px; height: 40px;">
+                                <i class="fas fa-user text-white"></i>
+                            </div>
+                            <div>
+                                <h6 class="mb-0">王老师</h6>
+                                <small class="text-muted">教育工作者</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 演示视频模态框 -->
+<div class="modal fade" id="demoModal" tabindex="-1" aria-labelledby="demoModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow-2xl">
+            <div class="modal-header border-0">
+                <h5 class="modal-title text-primary fw-bold" id="demoModalLabel">
+                    <i class="fas fa-play me-2"></i>产品演示
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div class="ratio ratio-16x9">
+                    <div class="bg-light d-flex align-items-center justify-content-center">
+                        <div class="text-center">
+                            <i class="fas fa-video fa-4x text-primary mb-3"></i>
+                            <h4>演示视频即将上线</h4>
+                            <p class="text-muted">敬请期待精彩的产品演示内容</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

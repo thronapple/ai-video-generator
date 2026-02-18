@@ -1,0 +1,190 @@
+{
+  "metadata": {
+    "version": "2024.1",
+    "last_updated": "2024-12-01",
+    "trends_source": "TikTok, Instagram, YouTube analysis"
+  },
+  "domain_recommendations": {
+    "gaming": ["glitch_2024", "cyberpunk_2024", "speed_ramp", "neon_glow"],
+    "tech": ["cyberpunk_2024", "hologram", "kinetic_2024", "scan_lines"],
+    "lifestyle": ["vintage_film", "light_leaks", "pull_zoom", "cinematic_lut"],
+    "music": ["glitch_2024", "neon_glow", "kinetic_2024", "particle_burst"],
+    "sports": ["speed_ramp", "whip_pan", "pull_zoom", "burn_transition"]
+  },
+  "popularity_ranking": {
+    "viral": ["glitch_2024", "speed_ramp", "pull_zoom", "cyberpunk_2024"],
+    "trending": ["kinetic_2024", "light_leaks", "neon_glow"],
+    "rising": ["hologram", "particle_burst", "burn_transition"]
+  },
+  "trending_transitions": {
+    "glitch_2024": {
+      "enabled": true,
+      "popularity": "viral",
+      "description": "2024年最流行的故障风格转场",
+      "best_for": ["gaming", "tech", "music"],
+      "parameters": {
+        "intensity": 0.7,
+        "frequency": 8,
+        "color_shift": true
+      }
+    },
+    "speed_ramp": {
+      "enabled": true,
+      "popularity": "viral",
+      "description": "变速转场，社交媒体爆款",
+      "best_for": ["sports", "action", "lifestyle"],
+      "parameters": {
+        "acceleration": 2.5,
+        "smooth_curve": true
+      }
+    },
+    "whip_pan": {
+      "enabled": true,
+      "popularity": "high",
+      "description": "快速摇摄转场，动感十足",
+      "best_for": ["vlog", "travel", "sports"],
+      "parameters": {
+        "blur_strength": 0.8,
+        "direction": "horizontal"
+      }
+    },
+    "pull_zoom": {
+      "enabled": true,
+      "popularity": "viral",
+      "description": "拉近拉远效果，TikTok热门",
+      "best_for": ["social_media", "product", "reveal"],
+      "parameters": {
+        "zoom_factor": 1.5,
+        "ease_type": "smooth"
+      }
+    },
+    "burn_transition": {
+      "enabled": true,
+      "popularity": "high",
+      "description": "燃烧转场，电影质感",
+      "best_for": ["drama", "action", "cinematic"],
+      "parameters": {
+        "fire_color": "#FF4500",
+        "burn_speed": 1.2
+      }
+    }
+  },
+  "trending_filters": {
+    "cyberpunk_2024": {
+      "enabled": true,
+      "popularity": "viral",
+      "description": "2024升级版赛博朋克风格",
+      "best_for": ["gaming", "tech", "futuristic"],
+      "parameters": {
+        "blue_boost": 1.4,
+        "contrast": 1.3,
+        "neon_glow": true,
+        "scan_lines": true
+      }
+    },
+    "cinematic_lut": {
+      "enabled": true,
+      "popularity": "high",
+      "description": "电影级调色，专业质感",
+      "best_for": ["film", "narrative", "professional"],
+      "parameters": {
+        "film_emulation": "kodak_vision3",
+        "grain_amount": 0.3,
+        "vignette": 0.2
+      }
+    },
+    "vintage_film": {
+      "enabled": true,
+      "popularity": "high",
+      "description": "复古胶片效果",
+      "best_for": ["retro", "music", "artistic"],
+      "parameters": {
+        "sepia_strength": 0.8,
+        "film_grain": 0.4,
+        "light_leaks": true
+      }
+    },
+    "neon_glow": {
+      "enabled": true,
+      "popularity": "viral",
+      "description": "霓虹发光效果",
+      "best_for": ["night", "urban", "electronic"],
+      "parameters": {
+        "glow_intensity": 1.6,
+        "color_saturation": 1.4,
+        "bloom_radius": 20
+      }
+    }
+  },
+  "text_animations": {
+    "kinetic_2024": {
+      "enabled": true,
+      "popularity": "viral",
+      "description": "2024年动态字体趋势 - 增强版",
+      "best_for": ["marketing", "social", "explainer"],
+      "parameters": {
+        "animation_style": "elastic",
+        "stagger_delay": 0.1,
+        "bounce_factor": 1.2
+      }
+    },
+    "typewriter_modern": {
+      "enabled": true,
+      "popularity": "high",
+      "description": "现代打字机效果",
+      "best_for": ["coding", "tech", "tutorial"],
+      "parameters": {
+        "typing_speed": 0.08,
+        "cursor_blink": true,
+        "sound_sync": false
+      }
+    },
+    "text_morphing": {
+      "enabled": true,
+      "popularity": "high",
+      "description": "文字变形动画",
+      "best_for": ["creative", "artistic", "transition"],
+      "parameters": {
+        "morph_duration": 1.0,
+        "smoothness": 0.8
+      }
+    }
+  },
+  "modern_effects": {
+    "light_leaks": {
+      "enabled": true,
+      "popularity": "viral",
+      "description": "光漏效果，梦幻质感",
+      "best_for": ["dreamy", "romantic", "artistic"],
+      "parameters": {
+        "leak_intensity": 0.6,
+        "color_temperature": "warm",
+        "opacity": 0.4
+      }
+    },
+    "particle_burst": {
+      "enabled": true,
+      "popularity": "high",
+      "description": "粒子爆发效果 - 增强版",
+      "best_for": ["celebration", "reveal", "impact"],
+      "parameters": {
+        "particle_count": 100,
+        "burst_radius": 200,
+        "fade_duration": 2.0,
+        "particle_color": [255, 255, 255],
+        "gravity": 0.5
+      }
+    },
+    "hologram": {
+      "enabled": true,
+      "popularity": "trending",
+      "description": "全息图效果，科幻风格",
+      "best_for": ["sci-fi", "tech", "futuristic"],
+      "parameters": {
+        "scan_lines": true,
+        "flicker_rate": 0.1,
+        "transparency": 0.8
+      }
+    }
+  }
+}
